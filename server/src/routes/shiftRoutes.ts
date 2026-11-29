@@ -21,6 +21,14 @@ import {
   showReconciliation,
   updatePayments,
 } from "../controllers/settlementController";
+import {
+  createDelivery,
+  deleteDelivery,
+  listDeliveries,
+  showShiftTanks,
+  tankLevels,
+  updateShiftTanks,
+} from "../controllers/tankController";
 import { requireRole } from "../middleware/requireRole";
 
 const router = Router();
@@ -28,6 +36,8 @@ const router = Router();
 router.get("/", listShifts);
 
 router.get("/sales/daily", dailySales);
+
+router.get("/tank-levels", tankLevels);
 
 router.get(
   "/options/:stationId",
@@ -59,6 +69,15 @@ router.post("/:id/close", runsStation, close);
 router.post("/:id/reopen", requireRole("ADMIN"), reopen);
 router.post("/:id/deposits", requireRole("ADMIN", "MANAGER", "ACCOUNTANT"), createDeposit);
 router.delete("/:id/deposits/:depositId", runsStation, deleteDeposit);
+
+// Tanks and deliveries
+const recordsStock = requireRole("ADMIN", "MANAGER", "SUPERVISOR");
+
+router.get("/:id/tanks", showShiftTanks);
+router.put("/:id/tanks", recordsStock, updateShiftTanks);
+router.get("/:id/deliveries", listDeliveries);
+router.post("/:id/deliveries", recordsStock, createDelivery);
+router.delete("/:id/deliveries/:deliveryId", runsStation, deleteDelivery);
 
 router.get("/:id", showShift);
 

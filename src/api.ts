@@ -663,3 +663,114 @@ export async function addBankDeposit(
 export async function deleteBankDeposit(shiftId: number, depositId: number): Promise<Reconciliation> {
   return (await request<RecResponse>(`/shifts/${shiftId}/deposits/${depositId}`, { method: "DELETE" })).data;
 }
+
+/* =========================
+   TANKS AND DELIVERIES
+========================= */
+
+export interface ShiftTank {
+  tankId: number;
+  name: string;
+  fuelCode: string;
+  fuelName: string;
+  capacityLitres: number;
+  lowLevelPct: number;
+  warningLevelPct: number;
+  /** Dip at the end of the shift before this one, if there was one */
+  previousDip: number | null;
+  saved: boolean;
+  opening: number | null;
+  received: number;
+  sold: number;
+  expected: number | null;
+  dip: number | null;
+  /** Negative = less in the tank than the books say */
+  variance: number | null;
+}
+
+export interface ShiftTanks {
+  shift: ShiftReadings["shift"];
+  readingsComplete: boolean;
+  tanks: ShiftTank[];
+}
+
+export async function getShiftTanks(shiftId: number): Promise<ShiftTanks> {
+  return (await request<{ success: boolean; data: ShiftTanks }>(`/shifts/${shiftId}/tanks`)).data;
+}
+
+export async function saveShiftTanks(
+  shiftId: number,
+  dips: { tankId: number; opening: number; dip: number }[]
+): Promise<ShiftTanks> {
+  return (
+    await request<{ success: boolean; data: ShiftTanks }>(`/shifts/${shiftId}/tanks`, {
+      method: "PUT",
+      body: JSON.stringify({ dips }),
+    })
+  ).data;
+}
+
+export interface DeliveryItem {
+  tankId: number;
+  tankName: string;
+  fuelName: string;
+  litresOrdered: number | null;
+  litresReceived: number;
+  /** Negative = the station got less than the waybill says */
+  shortage: number | null;
+  costPerLitre: number;
+  totalCost: number;
+}
+
+export interface Delivery {
+  id: number;
+  supplierName: string;
+  waybillNumber: string;
+  vehicleNumber: string;
+  driverName: string;
+  notes: string;
+  receivedAt: string;
+  totalCost: number;
+  recordedBy: string | null;
+  items: DeliveryItem[];
+}
+
+export interface DeliveryPayload {
+  supplierName: string;
+  waybillNumber: string;
+  receivedAt: string;
+  vehicleNumber: string;
+  driverName: string;
+  notes: string;
+  items: { tankId: number; litresOrdered: number; litresReceived: number; costPerLitre: number }[];
+}
+
+type DeliveriesResponse = { success: boolean; data: Delivery[] };
+
+export async function getDeliveries(shiftId: number): Promise<Delivery[]> {
+  return (await request<DeliveriesResponse>(`/shifts/${shiftId}/deliveries`)).data;
+}
+
+export async function addDelivery(shiftId: number, delivery: DeliveryPayload): Promise<Delivery[]> {
+  return (
+    await request<DeliveriesResponse>(`/shifts/${shiftId}/deliveries`, {
+      method: "POST",
+      body: JSON.stringify(delivery),
+    })
+  ).data;
+}
+
+export async function deleteDelivery(shiftId: number, deliveryId: number): Promise<Delivery[]> {
+  return (await request<DeliveriesResponse>(`/shifts/${shiftId}/deliveries/${deliveryId}`, { method: "DELETE" })).data;
+}
+
+export interface TankLevel {
+  tankId: number;
+  litres: number;
+  shiftDate: string;
+  shiftType: Shift["shift_type"];
+}
+
+export async function getTankLevels(stationId: number): Promise<TankLevel[]> {
+  return (await request<{ success: boolean; data: TankLevel[] }>(`/shifts/tank-levels?stationId=${stationId}`)).data;
+}

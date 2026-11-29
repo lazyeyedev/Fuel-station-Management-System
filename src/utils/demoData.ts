@@ -1,6 +1,5 @@
 import { useStationStore } from "../store/stationStore";
 import { useDailyStore } from "../store/dailyStore";
-import { useTankStore } from "../store/tankStore";
 import { useConfigStore } from "../store/configStore";
 
 /**
@@ -49,11 +48,4 @@ export function loadDemoData() {
     totalSales: meterReadings.reduce((sum, r) => sum + r.amount, 0),
     meterReadings,
   });
-
-  const fills = [0.7, 0.47, 0.39, 0.82, 0.18];
-  const tanks = useTankStore.getState();
-
-  config.tanks.forEach((t, i) =>
-    tanks.setLevel(t.id, Math.round(t.capacityLitres * fills[i % fills.length]))
-  );
 }

@@ -9,6 +9,8 @@ import {
 export interface TankWithLevel extends ConfigTank {
   /** null until someone records a dip or reconciles the tank */
   currentLitres: number | null;
+  /** When the level was measured */
+  dippedAt?: string;
 }
 
 interface TankStatusPanelProps {
@@ -68,7 +70,7 @@ export default function TankStatusPanel({ tanks }: TankStatusPanelProps) {
 
               <p className="mt-2 text-xs text-text-secondary">
                 {known
-                  ? `${percentage}% full`
+                  ? `${percentage}% full${tank.dippedAt ? ` · dipped ${tank.dippedAt}` : ""}`
                   : "Record a dip in Tank Management to see the level"}
               </p>
 

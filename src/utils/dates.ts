@@ -33,3 +33,10 @@ export function shiftLabel(shift: {
   const status = shift.status === "OPEN" ? "open" : shift.status.toLowerCase();
   return `${formatShiftDate(shift.shiftDate)} · ${shiftTypeLabel[shift.shiftType]} (${status})`;
 }
+
+/** Now on this computer, as YYYY-MM-DDTHH:mm (for datetime-local inputs) */
+export function localDateTimeString(date = new Date()): string {
+  const h = String(date.getHours()).padStart(2, "0");
+  const min = String(date.getMinutes()).padStart(2, "0");
+  return `${localDateString(date)}T${h}:${min}`;
+}

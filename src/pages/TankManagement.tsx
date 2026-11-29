@@ -1,202 +1,282 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
 
-import { useDailyStore } from "../store/dailyStore";
-import { useTankStore } from "../store/tankStore";
-import { useConfigStore } from "../store/configStore";
-import {
-  formatNumber,
-  tankStatus,
-  tankStatusText,
-} from "../utils/stationConfig";
+import { getShiftTanks, saveShiftTanks, type ShiftTank, type ShiftTanks } from "../api";
+import { useAuthStore } from "../store/authStore";
+import { formatNumber, tankStatus, tankStatusText } from "../utils/stationConfig";
+import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
 
-interface TankInput {
+interface DipInput {
   opening: string;
-  receipt: string;
   dip: string;
 }
 
-const emptyInput: TankInput = { opening: "", receipt: "", dip: "" };
+const STOCK_ROLES = ["ADMIN", "MANAGER", "SUPERVISOR"];
 
-export default function TankManagement() {
-  const config = useConfigStore((s) => s.config)!;
-  const daily = useDailyStore((s) => s.daily);
-  const setLevel = useTankStore((s) => s.setLevel);
-
-  const [inputs, setInputs] = useState<Record<number, TankInput>>({});
-
-  function update(tankId: number, field: keyof TankInput, value: string) {
-    setInputs((current) => ({
-      ...current,
-      [tankId]: { ...(current[tankId] ?? emptyInput), [field]: value },
-    }));
-  }
-
-  // Litres sold from each tank: every nozzle's sales go to the tank that feeds it
-  const salesByTank = useMemo(() => {
-    const tankOfNozzle = new Map(
-      config.pumps.flatMap((p) => p.nozzles.map((n) => [n.name, n.tankId] as const))
-    );
-
-    const totals: Record<number, number> = {};
-
-    daily.meterReadings.forEach((r) => {
-      const tankId = tankOfNozzle.get(r.nozzle);
-      if (tankId) totals[tankId] = (totals[tankId] ?? 0) + r.litres;
-    });
-
-    return totals;
-  }, [config.pumps, daily.meterReadings]);
-
-  const rows = useMemo(
-    () =>
-      config.tanks.map((tank) => {
-        const input = inputs[tank.id] ?? emptyInput;
-
-        const opening = Number(input.opening || 0);
-        const receipt = Number(input.receipt || 0);
-        const sales = salesByTank[tank.id] ?? 0;
-        const expected = opening + receipt - sales;
-
-        const dip = input.dip.trim() ? Number(input.dip) : null;
-        const variance = dip === null ? null : dip - expected;
-
-        // What is actually in the tank: the dip when measured, otherwise the book figure
-        const closing = dip ?? expected;
-
-        return {
-          tank,
-          input,
-          sales,
-          expected,
-          variance,
-          closing,
-          status: tankStatus(closing, tank),
-        };
-      }),
-    [config.tanks, inputs, salesByTank]
+const inputsFor = (data: ShiftTanks): Record<number, DipInput> =>
+  Object.fromEntries(
+    data.tanks.map((t) => [
+      t.tankId,
+      { opening: t.opening === null ? "" : String(t.opening), dip: t.dip === null ? "" : String(t.dip) },
+    ])
   );
 
-  function saveTankRecord() {
-    const filled = rows.filter((r) => Number(r.input.opening || 0) > 0);
+function isChanged(t: ShiftTank, v: DipInput): boolean {
+  if (!v.dip.trim()) return false;
+  if (!t.saved) return true;
+  return Number(v.opening) !== t.opening || Number(v.dip) !== t.dip;
+}
 
-    if (filled.length === 0) {
-      alert("Enter at least one tank's opening litres.");
+export default function TankManagement() {
+  const role = useAuthStore((s) => s.user?.role ?? "");
+  const { shifts, selectedId, select, error: shiftsError } = useShiftSelection();
+
+  const [data, setData] = useState<ShiftTanks | null>(null);
+  const [inputs, setInputs] = useState<Record<number, DipInput>>({});
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (selectedId === null) return;
+
+    let cancelled = false;
+    setData(null);
+    setSaveError("");
+    setSavedMessage("");
+
+    getShiftTanks(selectedId)
+      .then((d) => {
+        if (cancelled) return;
+        setData(d);
+        setInputs(inputsFor(d));
+      })
+      .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : "Could not load"));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const canEdit = data?.shift.status === "OPEN" && STOCK_ROLES.includes(role);
+  const canOverride = role === "ADMIN" || role === "MANAGER";
+
+  function update(tankId: number, field: keyof DipInput, value: string) {
+    setSaveError("");
+    setSavedMessage("");
+    setInputs((current) => ({ ...current, [tankId]: { ...current[tankId], [field]: value } }));
+  }
+
+  async function handleSave() {
+    if (!data || selectedId === null) return;
+
+    const changed = data.tanks.filter((t) => isChanged(t, inputs[t.tankId]));
+
+    if (changed.length === 0) {
+      setSaveError("Nothing to save. Enter a dip first.");
       return;
     }
 
-    filled.forEach((r) => setLevel(r.tank.id, r.closing));
+    for (const t of changed) {
+      const v = inputs[t.tankId];
+      if (!v.opening.trim()) return setSaveError(`${t.name}: enter the opening litres.`);
+      if (Number(v.dip) < 0 || Number(v.opening) < 0) return setSaveError(`${t.name}: litres cannot be negative.`);
+      if (Number(v.dip) > t.capacityLitres) {
+        return setSaveError(`${t.name}: the dip is more than the tank holds (${formatNumber(t.capacityLitres)} L).`);
+      }
+    }
 
-    alert("Tank Record Saved Successfully");
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      const d = await saveShiftTanks(
+        selectedId,
+        changed.map((t) => ({
+          tankId: t.tankId,
+          opening: Number(inputs[t.tankId].opening),
+          dip: Number(inputs[t.tankId].dip),
+        }))
+      );
+      setData(d);
+      setInputs(inputsFor(d));
+      setSavedMessage(`Saved ${changed.length} dip${changed.length === 1 ? "" : "s"}.`);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const inputClass = "w-24 rounded bg-[#0E1116] p-2 text-white";
+  const error = shiftsError || loadError;
+
+  if (error) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</div>;
+  }
+
+  if (shifts === null) return <p className="py-12 text-center text-gray-400">Loading shifts...</p>;
+  if (shifts.length === 0) return <NoShifts title="Tank Management" />;
+
+  const field = (enabled: boolean) =>
+    `w-28 rounded-lg p-2 ${enabled ? "bg-[#0E1116] text-white" : "cursor-not-allowed bg-gray-800 text-gray-400"}`;
 
   return (
     <div className="space-y-6">
 
-      <div>
-        <h1 className="text-3xl font-bold text-white">Tank Management</h1>
-        <p className="text-gray-400">Daily Tank Reconciliation</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">Tank Management</h1>
+          <p className="text-gray-400">
+            What each tank should hold, against what the dip stick says.
+          </p>
+        </div>
+        <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
       </div>
 
-      <div className="overflow-x-auto rounded-2xl bg-[#171C22] p-6">
+      {!data ? (
+        <p className="py-12 text-center text-gray-400">Loading...</p>
+      ) : (
+        <>
+          {data.shift.status !== "OPEN" && (
+            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+              This shift is closed. Its dips can no longer be changed.
+            </p>
+          )}
 
-        <table className="w-full">
+          {!data.readingsComplete && (
+            <p className="text-sm text-yellow-400">
+              Some nozzle readings are still missing, so the pump sales below are not final.{" "}
+              <Link to={withShift("/daily-entry", selectedId)} className="underline">Daily Entry</Link>
+            </p>
+          )}
 
-          <thead>
-            <tr className="border-b border-gray-700 text-gray-400">
-              <th className="py-3 text-left">Tank</th>
-              <th>Capacity</th>
-              <th>Opening</th>
-              <th>Receipt</th>
-              <th>Pump Sales</th>
-              <th>Expected</th>
-              <th>Dip</th>
-              <th>Variance</th>
-              <th>Status</th>
-            </tr>
-          </thead>
+          <div className="overflow-x-auto rounded-2xl bg-[#171C22] p-6">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-700 text-left text-sm text-gray-400">
+                  <th className="py-3">Tank</th>
+                  <th>Opening (L)</th>
+                  <th>
+                    Received (L){" "}
+                    <Link to={withShift("/receipts", selectedId)} className="font-normal text-green-400 hover:underline">
+                      deliveries
+                    </Link>
+                  </th>
+                  <th>Pump sales (L)</th>
+                  <th>Should hold (L)</th>
+                  <th>Dip (L)</th>
+                  <th>Gain / loss (L)</th>
+                  <th>Level</th>
+                  <th></th>
+                </tr>
+              </thead>
 
-          <tbody>
+              <tbody>
+                {data.tanks.map((t) => {
+                  const v = inputs[t.tankId] ?? { opening: "", dip: "" };
+                  const opening = v.opening.trim() ? Number(v.opening) : null;
+                  const expected = opening === null ? null : opening + t.received - t.sold;
+                  const dip = v.dip.trim() ? Number(v.dip) : null;
+                  const variance = dip !== null && expected !== null ? dip - expected : null;
+                  const level = dip ?? expected;
+                  const status = level === null ? null : tankStatus(level, t);
+                  const openingLocked = !canEdit || (t.previousDip !== null && !canOverride);
+                  const changed = isChanged(t, v);
 
-            {rows.map(({ tank, input, sales, expected, variance, status }) => (
+                  return (
+                    <tr key={t.tankId} className="border-b border-gray-800 align-top">
+                      <td className="py-4">
+                        <p className="text-white">{t.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {t.fuelName} · holds {formatNumber(t.capacityLitres)} L
+                        </p>
+                      </td>
 
-              <tr key={tank.id} className="border-b border-gray-800">
+                      <td className="py-3">
+                        <input
+                          type="number"
+                          min="0"
+                          aria-label={`${t.name} opening`}
+                          value={v.opening}
+                          disabled={openingLocked}
+                          onChange={(e) => update(t.tankId, "opening", e.target.value)}
+                          className={field(!openingLocked)}
+                        />
+                        {t.previousDip !== null ? (
+                          <p className="mt-1 text-xs text-gray-500">Last dip {formatNumber(t.previousDip)}</p>
+                        ) : (
+                          canEdit && <p className="mt-1 text-xs text-yellow-500">First dip: enter it</p>
+                        )}
+                      </td>
 
-                <td className="py-4 text-white">{tank.name}</td>
+                      <td className="py-4 font-semibold text-cyan-400">{formatNumber(t.received)}</td>
 
-                <td className="font-semibold text-cyan-400">
-                  {formatNumber(tank.capacityLitres)}
-                </td>
+                      <td className="py-4 font-semibold text-blue-400">{formatNumber(t.sold)}</td>
 
-                <td>
-                  <input
-                    type="number"
-                    aria-label={`${tank.name} opening`}
-                    value={input.opening}
-                    onChange={(e) => update(tank.id, "opening", e.target.value)}
-                    className={inputClass}
-                  />
-                </td>
+                      <td className="py-4 font-semibold text-yellow-400">
+                        {expected === null ? "—" : formatNumber(expected)}
+                      </td>
 
-                <td>
-                  <input
-                    type="number"
-                    aria-label={`${tank.name} receipt`}
-                    value={input.receipt}
-                    onChange={(e) => update(tank.id, "receipt", e.target.value)}
-                    className={inputClass}
-                  />
-                </td>
+                      <td className="py-3">
+                        <input
+                          type="number"
+                          min="0"
+                          aria-label={`${t.name} dip`}
+                          value={v.dip}
+                          disabled={!canEdit}
+                          onChange={(e) => update(t.tankId, "dip", e.target.value)}
+                          className={field(canEdit)}
+                        />
+                      </td>
 
-                <td className="font-bold text-blue-400">{formatNumber(sales)}</td>
+                      <td
+                        aria-label={`${t.name} variance`}
+                        className={`py-4 font-bold ${
+                          variance === null
+                            ? "text-gray-500"
+                            : Math.abs(variance) < 0.0005
+                              ? "text-green-400"
+                              : variance > 0
+                                ? "text-yellow-400"
+                                : "text-red-500"
+                        }`}
+                      >
+                        {variance === null ? "—" : formatNumber(variance)}
+                      </td>
 
-                <td className="font-bold text-yellow-400">{formatNumber(expected)}</td>
+                      <td className={`py-4 font-bold ${status ? tankStatusText[status] : "text-gray-500"}`}>
+                        {status ?? "—"}
+                      </td>
 
-                <td>
-                  <input
-                    type="number"
-                    aria-label={`${tank.name} dip`}
-                    value={input.dip}
-                    onChange={(e) => update(tank.id, "dip", e.target.value)}
-                    className={inputClass}
-                  />
-                </td>
+                      <td className="py-4 text-right">
+                        {t.saved && !changed && <CheckCircle2 size={18} className="inline text-green-500" aria-label="Saved" />}
+                        {changed && <span className="text-xs font-medium text-yellow-400">Not saved</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-                <td
-                  className={`font-bold ${
-                    variance === null
-                      ? "text-gray-500"
-                      : variance === 0
-                        ? "text-green-400"
-                        : variance > 0
-                          ? "text-yellow-400"
-                          : "text-red-500"
-                  }`}
-                >
-                  {variance === null ? "—" : formatNumber(variance)}
-                </td>
-
-                <td className={`font-bold ${tankStatusText[status]}`}>{status}</td>
-
-              </tr>
-
-            ))}
-
-          </tbody>
-
-        </table>
-
-      </div>
-
-      <div className="flex justify-end">
-        <button
-          onClick={saveTankRecord}
-          className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500"
-        >
-          Save Tank Record
-        </button>
-      </div>
+          {canEdit && (
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+              {saveError && <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>}
+              {savedMessage && !saveError && <p role="status" className="mr-auto text-sm text-green-400">{savedMessage}</p>}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save dips"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
     </div>
   );

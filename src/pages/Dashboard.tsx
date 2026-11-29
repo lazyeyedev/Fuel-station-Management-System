@@ -8,12 +8,18 @@ import {
   Droplets,
 } from "lucide-react";
 
-import { getDailySales, getShifts, type DailySales, type Shift } from "../api";
+import {
+  getDailySales,
+  getShifts,
+  getTankLevels,
+  type DailySales,
+  type Shift,
+  type TankLevel,
+} from "../api";
 import { useStationStore } from "../store/stationStore";
-import { useTankStore } from "../store/tankStore";
 import { useConfigStore } from "../store/configStore";
 import { formatMoney, formatNumber } from "../utils/stationConfig";
-import { localDateString } from "../utils/dates";
+import { localDateString, formatShiftDate, shiftTypeLabel } from "../utils/dates";
 
 import StatCard from "../components/dashboard/StatCard";
 import TankStatusPanel from "../components/dashboard/TankStatusPanel";
@@ -27,7 +33,7 @@ const shiftLabel: Record<Shift["shift_type"], string> = {
 export default function Dashboard() {
   const config = useConfigStore((s) => s.config)!;
   const attendants = useStationStore((s) => s.attendants);
-  const levels = useTankStore((s) => s.levels);
+  const [levels, setLevels] = useState<TankLevel[]>([]);
 
   const station = config.station!;
   const nozzleCount = config.pumps.reduce((n, p) => n + p.nozzles.length, 0);
@@ -41,6 +47,12 @@ export default function Dashboard() {
       .then(setSales)
       .catch(() => {
         // Shown as zero
+      });
+
+    getTankLevels(station.id)
+      .then(setLevels)
+      .catch(() => {
+        // Tanks show "no reading yet"
       });
   }, [station.id]);
 
@@ -68,10 +80,16 @@ export default function Dashboard() {
 
   const tanks = useMemo(
     () =>
-      config.tanks.map((t) => ({
-        ...t,
-        currentLitres: levels[t.id] ?? null,
-      })),
+      config.tanks.map((t) => {
+        const level = levels.find((l) => l.tankId === t.id);
+        return {
+          ...t,
+          currentLitres: level ? level.litres : null,
+          dippedAt: level
+            ? `${formatShiftDate(level.shiftDate)}, ${shiftTypeLabel[level.shiftType].toLowerCase()} shift`
+            : undefined,
+        };
+      }),
     [config.tanks, levels]
   );
 
