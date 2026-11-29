@@ -29,12 +29,10 @@ export default function PaymentTotals({
     momo +
     card +
     coupon +
-    credit;
+    credit +
+    cashTaken;
 
-  const variance =
-    submitted +
-    cashTaken -
-    expected;
+  const variance = submitted - expected;
 
   return (
     <div className="rounded-2xl bg-[#171C22] p-6">
@@ -76,14 +74,14 @@ export default function PaymentTotals({
         />
 
         <Row
-          label="Cash Expenses"
+          label="Paid Out by Attendants"
           value={cashTaken}
         />
 
         <hr className="border-gray-700" />
 
         <Row
-          label="Total Submitted"
+          label="Total Accounted For"
           value={submitted}
           large
         />

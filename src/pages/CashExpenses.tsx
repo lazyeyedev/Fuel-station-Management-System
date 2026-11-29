@@ -1,216 +1,261 @@
-import { currencySymbol } from "../utils/stationConfig";
-import { useState } from "react";
-import { useExpenseStore } from "../store/expenseStore";
-import { useStationStore } from "../store/stationStore";
+import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+
+import {
+  EXPENSE_CATEGORIES,
+  addShiftExpense,
+  deleteShiftExpense,
+  getReconciliation,
+  type Reconciliation,
+} from "../api";
+import { useAuthStore } from "../store/authStore";
+import { currencySymbol, formatMoney } from "../utils/stationConfig";
+import ShiftPicker, { NoShifts, useShiftSelection } from "../components/shift/ShiftPicker";
+
+const MONEY_ROLES = ["ADMIN", "MANAGER", "SUPERVISOR", "ACCOUNTANT"];
+const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
 
 export default function CashExpenses() {
-  const attendants = useStationStore((s) => s.attendants);
+  const role = useAuthStore((s) => s.user?.role ?? "");
+  const { shifts, selectedId, select, error: shiftsError } = useShiftSelection();
 
-  const expenses = useExpenseStore((s) => s.expenses);
-  const addExpense = useExpenseStore((s) => s.addExpense);
-  const totalExpenses = useExpenseStore((s) => s.totalExpenses);
+  const [rec, setRec] = useState<Reconciliation | null>(null);
+  const [loadError, setLoadError] = useState("");
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [paidFrom, setPaidFrom] = useState("Office Cash");
-  const [category, setCategory] = useState("Refreshments");
+  const [paidFrom, setPaidFrom] = useState("office");
+  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [notes, setNotes] = useState("");
 
-  function saveExpense() {
-    if (!description.trim()) {
-      alert("Please enter a description.");
-      return;
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
+
+  useEffect(() => {
+    if (selectedId === null) return;
+
+    let cancelled = false;
+    setRec(null);
+    setPaidFrom("office");
+
+    getReconciliation(selectedId)
+      .then((r) => !cancelled && setRec(r))
+      .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : "Could not load"));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const canEdit = rec?.shift.status === "OPEN" && MONEY_ROLES.includes(role);
+
+  async function saveExpense() {
+    if (!rec || selectedId === null) return;
+
+    setFormError("");
+    setSavedMessage("");
+
+    if (!description.trim()) return setFormError("Enter what the money was spent on.");
+    if (!(Number(amount) > 0)) return setFormError("Enter an amount above zero.");
+
+    setBusy(true);
+
+    try {
+      const r = await addShiftExpense(selectedId, {
+        description: description.trim(),
+        amount: Number(amount),
+        category,
+        paidFrom: paidFrom === "office" ? "OFFICE_CASH" : "ATTENDANT_CASH",
+        attendantId: paidFrom === "office" ? null : Number(paidFrom),
+        notes: notes.trim(),
+      });
+
+      setRec(r);
+      setDescription("");
+      setAmount("");
+      setNotes("");
+      setSavedMessage("Expense saved.");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setBusy(false);
     }
-
-    if (!amount || Number(amount) <= 0) {
-      alert("Please enter a valid amount.");
-      return;
-    }
-
-    addExpense({
-      time: new Date().toLocaleTimeString(),
-      description,
-      amount: Number(amount),
-      paidFrom,
-      category,
-      approvedBy: "Manager",
-      notes,
-    });
-
-    setDescription("");
-    setAmount("");
-    setPaidFrom("Office Cash");
-    setCategory("Refreshments");
-    setNotes("");
-
-    alert("Expense saved successfully.");
   }
+
+  async function removeExpense(id: number, label: string) {
+    if (!rec || selectedId === null) return;
+    if (!window.confirm(`Remove "${label}"?`)) return;
+
+    setBusy(true);
+    setFormError("");
+
+    try {
+      setRec(await deleteShiftExpense(selectedId, id));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not remove");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const error = shiftsError || loadError;
+
+  if (error) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</div>;
+  }
+
+  if (shifts === null) return <p className="py-12 text-center text-gray-400">Loading shifts...</p>;
+  if (shifts.length === 0) return <NoShifts title="Cash Expenses" />;
+
+  const total = rec ? rec.totals.attendantExpenses + rec.totals.officeExpenses : 0;
 
   return (
     <div className="space-y-6">
 
-      <div>
-        <h1 className="text-3xl font-bold text-white">
-          Cash Expenses
-        </h1>
-
-        <p className="text-gray-400">
-          Record all cash paid out during the shift.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">Cash Expenses</h1>
+          <p className="text-gray-400">Cash paid out during the shift.</p>
+        </div>
+        <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
       </div>
 
-      <div className="rounded-2xl bg-[#171C22] p-6">
+      {!rec ? (
+        <p className="py-12 text-center text-gray-400">Loading...</p>
+      ) : (
+        <>
+          {canEdit ? (
+            <div className="rounded-2xl bg-[#171C22] p-6">
+              <div className="grid gap-6 md:grid-cols-2">
+                <label className="text-gray-400">
+                  <span className="mb-2 block">Description</span>
+                  <input
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g. Drinking water"
+                    className={field}
+                    disabled={busy}
+                  />
+                </label>
 
-        <div className="grid grid-cols-2 gap-6">
+                <label className="text-gray-400">
+                  <span className="mb-2 block">Amount ({currencySymbol()})</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className={field}
+                    disabled={busy}
+                  />
+                </label>
 
-          <div>
-            <label className="mb-2 block text-gray-400">
-              Description
-            </label>
+                <label className="text-gray-400">
+                  <span className="mb-2 block">Paid from</span>
+                  <select value={paidFrom} onChange={(e) => setPaidFrom(e.target.value)} className={field} disabled={busy}>
+                    <option value="office">Office cash</option>
+                    {rec.attendants.map((a) => (
+                      <option key={a.attendantId} value={String(a.attendantId)}>
+                        {a.name}'s takings
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Drinking Water"
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-          </div>
+                <label className="text-gray-400">
+                  <span className="mb-2 block">Category</span>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)} className={field} disabled={busy}>
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-          <div>
-            <label className="mb-2 block text-gray-400">
-              Amount ({currencySymbol()})
-            </label>
+              {paidFrom !== "office" && (
+                <p className="mt-4 text-sm text-gray-400">
+                  Paid out of the attendant's takings: it counts towards what they have accounted for.
+                </p>
+              )}
 
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-          </div>
+              <label className="mt-6 block text-gray-400">
+                <span className="mb-2 block">Notes</span>
+                <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={field} disabled={busy} />
+              </label>
 
-          <div>
-            <label className="mb-2 block text-gray-400">
-              Paid From
-            </label>
-
-            <select
-              value={paidFrom}
-              onChange={(e) => setPaidFrom(e.target.value)}
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            >
-              <option>Office Cash</option>
-
-              {attendants.map((attendant) => (
-                <option
-                  key={attendant.id}
-                  value={attendant.name}
+              <div className="mt-6 flex items-center justify-end gap-4">
+                {formError && <p role="alert" className="mr-auto text-sm text-red-300">{formError}</p>}
+                {savedMessage && !formError && <p role="status" className="mr-auto text-sm text-green-400">{savedMessage}</p>}
+                <button
+                  type="button"
+                  onClick={saveExpense}
+                  disabled={busy}
+                  className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
                 >
-                  {attendant.name}
-                </option>
-              ))}
-            </select>
+                  Save Expense
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+              {rec.shift.status !== "OPEN"
+                ? "This shift is closed. Its expenses can no longer be changed."
+                : "You can view expenses. A supervisor, accountant or manager records them."}
+            </p>
+          )}
+
+          <div className="rounded-2xl bg-[#171C22] p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-white">Expenses this shift</h2>
+              <h2 className="font-bold text-green-400">Total: {formatMoney(total)}</h2>
+            </div>
+
+            {rec.expenses.length === 0 ? (
+              <p className="text-gray-400">No expenses recorded.</p>
+            ) : (
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-700 text-left text-gray-400">
+                    <th className="py-2">Time</th>
+                    <th>Description</th>
+                    <th>Paid from</th>
+                    <th>Category</th>
+                    <th>Approved by</th>
+                    <th className="text-right">Amount</th>
+                    {canEdit && <th></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rec.expenses.map((e) => (
+                    <tr key={e.id} className="border-b border-gray-800 text-gray-200">
+                      <td className="py-3">{new Date(e.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
+                      <td>{e.description}</td>
+                      <td>{e.paidFrom === "OFFICE_CASH" ? "Office cash" : e.attendantName}</td>
+                      <td>{e.category}</td>
+                      <td>{e.approvedBy ?? "—"}</td>
+                      <td className="text-right font-bold text-yellow-400">{formatMoney(e.amount)}</td>
+                      {canEdit && (
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeExpense(e.id, e.description)}
+                            disabled={busy}
+                            aria-label={`Remove ${e.description}`}
+                            className="p-2 text-gray-400 hover:text-red-400"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
-
-          <div>
-            <label className="mb-2 block text-gray-400">
-              Category
-            </label>
-
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            >
-              <option>Refreshments</option>
-              <option>Cleaning</option>
-              <option>Station Supplies</option>
-              <option>Repairs</option>
-              <option>Transport</option>
-              <option>Other</option>
-            </select>
-          </div>
-
-        </div>
-
-        <div className="mt-6">
-
-          <label className="mb-2 block text-gray-400">
-            Notes
-          </label>
-
-          <textarea
-            rows={4}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-          />
-
-        </div>
-
-      </div>
-
-      <div className="flex justify-end">
-
-        <button
-          onClick={saveExpense}
-          className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500"
-        >
-          Save Expense
-        </button>
-
-      </div>
-
-      <div className="rounded-2xl bg-[#171C22] p-6">
-
-        <div className="mb-4 flex items-center justify-between">
-
-          <h2 className="text-xl font-bold text-white">
-            Today's Expenses
-          </h2>
-
-          <h2 className="font-bold text-green-400">
-            Total: {currencySymbol()} {totalExpenses().toFixed(2)}
-          </h2>
-
-        </div>
-
-        {expenses.length === 0 ? (
-          <p className="text-gray-400">
-            No expenses recorded.
-          </p>
-        ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-gray-700 text-gray-400">
-                <th className="py-2 text-left">Time</th>
-                <th className="text-left">Description</th>
-                <th className="text-left">Paid From</th>
-                <th className="text-left">Category</th>
-                <th className="text-right">Amount</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {expenses.map((expense) => (
-                <tr
-                  key={expense.id}
-                  className="border-b border-gray-800"
-                >
-                  <td className="py-3">{expense.time}</td>
-                  <td>{expense.description}</td>
-                  <td>{expense.paidFrom}</td>
-                  <td>{expense.category}</td>
-                  <td className="text-right font-bold text-yellow-400">
-                    {currencySymbol()} {expense.amount.toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-      </div>
+        </>
+      )}
 
     </div>
   );

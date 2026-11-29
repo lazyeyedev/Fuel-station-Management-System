@@ -1,206 +1,211 @@
-import { useMemo, useState } from "react";
-import { useStationStore } from "../store/stationStore";
-import { useDailyStore } from "../store/dailyStore";
-import { useExpenseStore } from "../store/expenseStore";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
-import AttendantCard from "../components/payments/AttendantCard";
+import { getReconciliation, saveShiftPayments, type Reconciliation } from "../api";
+import { useAuthStore } from "../store/authStore";
+import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
+import AttendantCard, { type MoneyInput } from "../components/payments/AttendantCard";
 import PaymentTotals from "../components/payments/PaymentTotals";
 
-type PaymentField = "cash" | "momo" | "card" | "coupon" | "credit";
+const MONEY_ROLES = ["ADMIN", "MANAGER", "SUPERVISOR", "ACCOUNTANT"];
 
-type PaymentEntry = Record<PaymentField, string>;
+const asText = (n: number) => (n ? String(n) : "");
 
-const emptyEntry: PaymentEntry = {
-  cash: "",
-  momo: "",
-  card: "",
-  coupon: "",
-  credit: "",
-};
+function inputsFor(rec: Reconciliation): Record<number, MoneyInput> {
+  return Object.fromEntries(
+    rec.attendants.map((a) => [
+      a.attendantId,
+      {
+        cash: a.paymentsEntered ? String(a.payments.cash) : "",
+        momo: asText(a.payments.momo),
+        card: asText(a.payments.card),
+        coupon: asText(a.payments.coupon),
+        credit: asText(a.payments.credit),
+      },
+    ])
+  );
+}
 
 export default function PaymentSummary() {
-  const attendants = useStationStore((s) => s.attendants);
+  const role = useAuthStore((s) => s.user?.role ?? "");
+  const { shifts, selectedId, select, error: shiftsError } = useShiftSelection();
 
-  const meterReadings = useDailyStore(
-    (s) => s.daily.meterReadings
-  );
+  const [rec, setRec] = useState<Reconciliation | null>(null);
+  const [inputs, setInputs] = useState<Record<number, MoneyInput>>({});
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const getAttendantSales = useDailyStore(
-    (s) => s.getAttendantSales
-  );
+  useEffect(() => {
+    if (selectedId === null) return;
 
-  const expensesByAttendant = useExpenseStore(
-    (s) => s.expensesByAttendant
-  );
+    let cancelled = false;
+    setRec(null);
+    setSaveError("");
+    setSaved(false);
 
-  // Amounts typed by the user, keyed by attendant id. Kept separate from the
-  // attendant list so rows appear as soon as attendants finish loading.
-  const [entries, setEntries] = useState<
-    Record<number, PaymentEntry>
-  >({});
+    getReconciliation(selectedId)
+      .then((r) => {
+        if (cancelled) return;
+        setRec(r);
+        setInputs(inputsFor(r));
+      })
+      .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : "Could not load"));
 
-  const payments = useMemo(
-    () =>
-      attendants
-        .filter((a) => a.active)
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          ...(entries[a.id] ?? emptyEntry),
-        })),
-    [attendants, entries]
-  );
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
-  function update(
-    id: number,
-    field: PaymentField,
-    value: string
-  ) {
-    setEntries((current) => ({
-      ...current,
-      [id]: {
-        ...(current[id] ?? emptyEntry),
-        [field]: value,
-      },
-    }));
-  }
+  const canEdit = rec?.shift.status === "OPEN" && MONEY_ROLES.includes(role);
 
   const totals = useMemo(() => {
-    let expected = 0;
-    let cashSubmitted = 0;
-    let momo = 0;
-    let card = 0;
-    let coupon = 0;
-    let credit = 0;
-    let cashTaken = 0;
-
-    payments.forEach((row) => {
-      expected += getAttendantSales(row.name);
-
-      cashTaken += expensesByAttendant(
-        row.name
-      );
-
-      cashSubmitted += Number(
-        row.cash || 0
-      );
-
-      momo += Number(row.momo || 0);
-
-      card += Number(row.card || 0);
-
-      coupon += Number(
-        row.coupon || 0
-      );
-
-      credit += Number(
-        row.credit || 0
-      );
+    const t = { expected: 0, cash: 0, momo: 0, card: 0, coupon: 0, credit: 0, paidOut: 0 };
+    rec?.attendants.forEach((a) => {
+      const v = inputs[a.attendantId];
+      t.expected += a.expected;
+      t.paidOut += a.attendantExpenses;
+      if (!v) return;
+      t.cash += Number(v.cash || 0);
+      t.momo += Number(v.momo || 0);
+      t.card += Number(v.card || 0);
+      t.coupon += Number(v.coupon || 0);
+      t.credit += Number(v.credit || 0);
     });
+    return t;
+  }, [rec, inputs]);
 
-    return {
-      expected,
-      cashSubmitted,
-      momo,
-      card,
-      coupon,
-      credit,
-      cashTaken,
-    };
-  }, [
-    payments,
-    getAttendantSales,
-    expensesByAttendant,
-  ]);
-
-  function saveSummary() {
-    alert(
-      "Payment Summary Saved Successfully"
-    );
+  function update(attendantId: number, field: keyof MoneyInput, value: string) {
+    setSaved(false);
+    setSaveError("");
+    setInputs((current) => ({ ...current, [attendantId]: { ...current[attendantId], [field]: value } }));
   }
+
+  async function handleSave() {
+    if (!rec || selectedId === null) return;
+
+    const payments = [];
+
+    for (const a of rec.attendants) {
+      const v = inputs[a.attendantId];
+      const values = {
+        cash: Number(v.cash || 0),
+        momo: Number(v.momo || 0),
+        card: Number(v.card || 0),
+        coupon: Number(v.coupon || 0),
+        credit: Number(v.credit || 0),
+      };
+
+      if (Object.values(values).some((n) => !Number.isFinite(n) || n < 0)) {
+        setSaveError(`${a.name}: amounts must be numbers of zero or more.`);
+        return;
+      }
+
+      payments.push({ attendantId: a.attendantId, ...values });
+    }
+
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      const r = await saveShiftPayments(selectedId, payments);
+      setRec(r);
+      setInputs(inputsFor(r));
+      setSaved(true);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const error = shiftsError || loadError;
+
+  if (error) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</div>;
+  }
+
+  if (shifts === null) return <p className="py-12 text-center text-gray-400">Loading shifts...</p>;
+  if (shifts.length === 0) return <NoShifts title="Attendant Reconciliation" />;
 
   return (
     <div className="space-y-6">
 
-      <div>
-        <h1 className="text-3xl font-bold text-white">
-          Attendant Reconciliation
-        </h1>
-
-        <p className="text-gray-400">
-          Reconcile each attendant's shift before closing.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">Attendant Reconciliation</h1>
+          <p className="text-gray-400">Enter what each attendant handed in, by payment type.</p>
+        </div>
+        <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
       </div>
 
-      {payments.length === 0 && (
-        <p className="text-gray-400">
-          No active attendants. Add attendants first.
-        </p>
+      {!rec ? (
+        <p className="py-12 text-center text-gray-400">Loading...</p>
+      ) : (
+        <>
+          {rec.shift.status !== "OPEN" && (
+            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+              This shift is closed. The figures below are final.
+            </p>
+          )}
+
+          {rec.readings.entered < rec.readings.assigned && (
+            <p className="text-sm text-yellow-400">
+              {rec.readings.assigned - rec.readings.entered} nozzle reading
+              {rec.readings.assigned - rec.readings.entered === 1 ? " is" : "s are"} still missing, so the
+              amounts due are not complete.{" "}
+              <Link to={withShift("/daily-entry", selectedId)} className="underline">
+                Go to Daily Entry
+              </Link>
+            </p>
+          )}
+
+          <div className="space-y-6">
+            {rec.attendants.map((a) => (
+              <AttendantCard
+                key={a.attendantId}
+                attendant={a}
+                values={inputs[a.attendantId]}
+                onChange={(field, value) => update(a.attendantId, field, value)}
+                disabled={!canEdit}
+              />
+            ))}
+          </div>
+
+          <PaymentTotals
+            expected={totals.expected}
+            cashSubmitted={totals.cash}
+            momo={totals.momo}
+            card={totals.card}
+            coupon={totals.coupon}
+            credit={totals.credit}
+            cashTaken={totals.paidOut}
+          />
+
+          {canEdit && (
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+              {saveError && <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>}
+              {saved && !saveError && (
+                <p role="status" className="mr-auto text-sm text-green-400">
+                  Saved.{" "}
+                  <Link to={withShift("/shift-closing", selectedId)} className="underline">
+                    Go to Shift Closing
+                  </Link>
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Payment Summary"}
+              </button>
+            </div>
+          )}
+        </>
       )}
-
-      <div className="space-y-6">
-
-        {payments.map((row) => {
-
-          const nozzles = meterReadings
-            .filter(
-              (m) => m.attendant === row.name
-            )
-            .map((m) => ({
-              nozzle: m.nozzle,
-              amount: m.amount,
-            }));
-
-          return (
-            <AttendantCard
-              key={row.id}
-              attendant={row.name}
-              expected={getAttendantSales(
-                row.name
-              )}
-              cashTaken={expensesByAttendant(
-                row.name
-              )}
-              nozzles={nozzles}
-              cash={row.cash}
-              momo={row.momo}
-              card={row.card}
-              coupon={row.coupon}
-              credit={row.credit}
-              onChange={(field, value) =>
-                update(
-                  row.id,
-                  field,
-                  value
-                )
-              }
-            />
-          );
-
-        })}
-
-      </div>
-
-      <PaymentTotals
-        expected={totals.expected}
-        cashSubmitted={totals.cashSubmitted}
-        momo={totals.momo}
-        card={totals.card}
-        coupon={totals.coupon}
-        credit={totals.credit}
-        cashTaken={totals.cashTaken}
-      />
-
-      <div className="flex justify-end">
-
-        <button
-          onClick={saveSummary}
-          className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500"
-        >
-          Save Payment Summary
-        </button>
-
-      </div>
 
     </div>
   );

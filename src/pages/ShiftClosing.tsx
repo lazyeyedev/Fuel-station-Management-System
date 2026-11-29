@@ -1,214 +1,417 @@
-import { currencySymbol } from "../utils/stationConfig";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, Circle, Trash2 } from "lucide-react";
 
-import { useDailyStore } from "../store/dailyStore";
-import { useExpenseStore } from "../store/expenseStore";
-import { useCustomerPaymentStore } from "../store/customerPaymentStore";
-import { useShiftStore } from "../store/shiftStore";
-import { useHandoverStore } from "../store/handoverStore";
+import {
+  addBankDeposit,
+  closeShift,
+  deleteBankDeposit,
+  getReconciliation,
+  reopenShift,
+  type Reconciliation,
+} from "../api";
+import { useAuthStore } from "../store/authStore";
+import { currencySymbol, formatMoney } from "../utils/stationConfig";
+import { localDateString } from "../utils/dates";
+import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
+
+const panel = "rounded-2xl bg-[#171C22] p-6";
+const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
+
+function tone(value: number) {
+  if (Math.abs(value) < 0.005) return "text-green-400";
+  return value < 0 ? "text-red-500" : "text-yellow-400";
+}
+
+function Row({ label, value, large, colored }: { label: ReactNode; value: number; large?: boolean; colored?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-gray-400">{label}</span>
+      <span className={`font-bold ${large ? "text-2xl" : ""} ${colored ? tone(value) : "text-white"}`}>
+        {formatMoney(value)}
+      </span>
+    </div>
+  );
+}
+
+function Step({ done, children }: { done: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3">
+      {done ? (
+        <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-green-500" />
+      ) : (
+        <Circle size={20} className="mt-0.5 shrink-0 text-gray-500" />
+      )}
+      <span className={done ? "text-gray-300" : "text-white"}>{children}</span>
+    </li>
+  );
+}
 
 export default function ShiftClosing() {
-  const daily = useDailyStore((s) => s.daily);
+  const role = useAuthStore((s) => s.user?.role ?? "");
+  const { shifts, selectedId, select, error: shiftsError, refreshShifts } = useShiftSelection();
 
-  const expenses = useExpenseStore((s) => s.expenses);
+  const [rec, setRec] = useState<Reconciliation | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const cashFromCredit =
-    useCustomerPaymentStore((s) => s.totalCashToday);
+  const [cashCounted, setCashCounted] = useState("");
+  const [notes, setNotes] = useState("");
 
-  const closeShift =
-    useShiftStore((s) => s.closeShift);
+  const [deposit, setDeposit] = useState({ date: localDateString(), amount: "", bank: "", slip: "" });
 
-    const saveNozzleOpenings =
-  useHandoverStore(
-    (s) => s.saveNozzleOpenings
+  useEffect(() => {
+    if (selectedId === null) return;
+
+    let cancelled = false;
+    setRec(null);
+    setActionError("");
+    setCashCounted("");
+    setNotes("");
+
+    getReconciliation(selectedId)
+      .then((r) => !cancelled && setRec(r))
+      .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : "Could not load"));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  async function act(work: () => Promise<Reconciliation>, after?: () => void) {
+    setBusy(true);
+    setActionError("");
+
+    try {
+      setRec(await work());
+      after?.();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const error = shiftsError || loadError;
+
+  if (error) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</div>;
+  }
+
+  if (shifts === null) return <p className="py-12 text-center text-gray-400">Loading shifts...</p>;
+  if (shifts.length === 0) return <NoShifts title="Shift Closing" />;
+
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-bold text-white">Shift Closing</h1>
+        <p className="text-gray-400">Check the money, count the cash, and close the shift.</p>
+      </div>
+      <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
+    </div>
   );
 
-  const status =
-    useShiftStore((s) => s.status);
-
-  const [cashCounted, setCashCounted] =
-    useState("");
-
-  const cashExpenses = expenses.reduce(
-    (sum, e) => sum + e.amount,
-    0
-  );
-
-  const expectedCash =
-    daily.totalSales +
-    cashFromCredit() -
-    cashExpenses;
-
-  const counted =
-    Number(cashCounted || 0);
-
-  const variance =
-    counted - expectedCash;
-
-  function finishShift() {
-    if (status === "Closed") {
-      alert("Shift is already closed.");
-      return;
-    }
-
-    if (!cashCounted) {
-      alert("Enter cash counted.");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      "Close this shift? It will become read-only."
+  if (!rec || selectedId === null) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <p className="py-12 text-center text-gray-400">Loading...</p>
+      </div>
     );
+  }
 
-    if (!confirmed) return;
+  const t = rec.totals;
+  const isOpen = rec.shift.status === "OPEN";
+  const canClose = role === "ADMIN" || role === "MANAGER";
+  const canDeposit = role === "ADMIN" || role === "MANAGER" || role === "ACCOUNTANT";
 
-    const openings: Record<string, number> = {};
+  const readingsDone = rec.readings.entered >= rec.readings.assigned && rec.readings.assigned > 0;
+  const missingPayments = rec.attendants.filter((a) => !a.paymentsEntered);
+  const paymentsDone = missingPayments.length === 0;
+  const counted = cashCounted.trim() === "" ? null : Number(cashCounted);
+  const cashDifference = counted === null ? null : counted - t.expectedCash;
+  const readyToClose = readingsDone && paymentsDone && counted !== null && counted >= 0;
 
-daily.meterReadings.forEach((reading) => {
-  openings[reading.nozzle] = reading.closing;
-});
+  const deposited = rec.deposits.reduce((sum, d) => sum + d.amount, 0);
+  const toBank = rec.closing ? rec.closing.cashCounted - deposited : 0;
 
-saveNozzleOpenings(openings);
+  function handleClose() {
+    if (counted === null || !window.confirm("Close this shift? Its readings and money will be locked.")) return;
+    void act(() => closeShift(selectedId!, counted, notes.trim()), refreshShifts);
+  }
 
-    closeShift();
+  function handleReopen() {
+    if (!window.confirm("Reopen this shift? The closing figures will be cleared and it can be edited again.")) return;
+    void act(() => reopenShift(selectedId!), refreshShifts);
+  }
 
-    alert("Shift closed successfully.");
+  function handleDeposit() {
+    const amount = Number(deposit.amount);
+
+    if (!(amount > 0)) return setActionError("Enter the amount deposited.");
+    if (!deposit.bank.trim()) return setActionError("Enter the bank.");
+    if (!deposit.slip.trim()) return setActionError("Enter the deposit slip number.");
+
+    void act(
+      () =>
+        addBankDeposit(selectedId!, {
+          depositDate: deposit.date,
+          amount,
+          bankName: deposit.bank.trim(),
+          slipNumber: deposit.slip.trim(),
+        }),
+      () => setDeposit((d) => ({ ...d, amount: "", slip: "" }))
+    );
   }
 
   return (
     <div className="space-y-6">
 
-      <div>
+      {header}
 
-        <h1 className="text-3xl font-bold text-white">
-          Shift Closing
-        </h1>
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
+          {actionError}
+        </div>
+      )}
 
-        <p className="text-gray-400">
-          Final reconciliation before closing.
-        </p>
+      {isOpen ? (
+        <div className={panel}>
+          <h2 className="mb-4 text-xl font-bold text-white">Before closing</h2>
+          <ul className="space-y-3">
+            <Step done={readingsDone}>
+              Closing readings for every nozzle ({rec.readings.entered} of {rec.readings.assigned}).{" "}
+              {!readingsDone && (
+                <Link to={withShift("/daily-entry", selectedId)} className="text-green-400 underline">
+                  Daily Entry
+                </Link>
+              )}
+            </Step>
+            <Step done={paymentsDone}>
+              What every attendant handed in
+              {!paymentsDone && <> (still missing: {missingPayments.map((a) => a.name).join(", ")})</>}.{" "}
+              {!paymentsDone && (
+                <Link to={withShift("/payments", selectedId)} className="text-green-400 underline">
+                  Payment Summary
+                </Link>
+              )}
+            </Step>
+            <Step done={counted !== null}>Count the cash in the box and enter it below.</Step>
+          </ul>
+        </div>
+      ) : (
+        rec.closing && (
+          <p className="rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-green-300">
+            Closed by {rec.closing.closedBy ?? "unknown"} on {new Date(rec.closing.closedAt).toLocaleString()}.
+            {rec.closing.notes && <> Note: {rec.closing.notes}</>}
+          </p>
+        )
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+
+        <div className={`${panel} space-y-4`}>
+          <h2 className="text-xl font-bold text-white">Sales and payments</h2>
+          <Row label="Pump sales (expected)" value={t.expected} />
+          <Row label="Cash handed in" value={t.cash} />
+          <Row label="Mobile money" value={t.momo} />
+          <Row label="Card" value={t.card} />
+          <Row label="Coupons" value={t.coupon} />
+          <Row label="Credit sales" value={t.credit} />
+          <Row label="Paid out by attendants" value={t.attendantExpenses} />
+          <hr className="border-gray-700" />
+          <Row label="Attendants short (-) or over (+)" value={t.variance} large colored />
+        </div>
+
+        <div className={`${panel} space-y-4`}>
+          <h2 className="text-xl font-bold text-white">Cash box</h2>
+          <Row label="Cash handed in" value={t.cash} />
+          <Row label="Less office expenses" value={-t.officeExpenses} />
+          <hr className="border-gray-700" />
+          <Row label="Cash that should be in the box" value={t.expectedCash} large />
+
+          {isOpen ? (
+            <>
+              <label className="block text-gray-400">
+                <span className="mb-2 block">Cash counted ({currencySymbol()})</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={cashCounted}
+                  onChange={(e) => setCashCounted(e.target.value)}
+                  disabled={!canClose || busy}
+                  className={`${field} text-xl`}
+                />
+              </label>
+              {cashDifference !== null && <Row label="Difference" value={cashDifference} large colored />}
+            </>
+          ) : (
+            rec.closing && (
+              <>
+                <Row label="Cash counted" value={rec.closing.cashCounted} />
+                <Row label="Difference" value={rec.closing.cashDifference} large colored />
+              </>
+            )
+          )}
+        </div>
 
       </div>
 
-      <div className="rounded-2xl bg-[#171C22] p-6 space-y-5">
-
-        <Row
-          label="Today's Fuel Sales"
-          value={daily.totalSales}
-        />
-
-        <Row
-          label="Credit Payments Received Today"
-          value={cashFromCredit()}
-        />
-
-        <Row
-          label="Cash Expenses"
-          value={cashExpenses}
-        />
-
-        <hr className="border-gray-700" />
-
-        <Row
-          label="Expected Cash"
-          value={expectedCash}
-          large
-        />
-
+      <div className={panel}>
+        <h2 className="mb-4 text-xl font-bold text-white">By attendant</h2>
+        <table className="w-full">
+          <thead>
+            <tr className="border-b border-gray-700 text-left text-gray-400">
+              <th className="py-2">Attendant</th>
+              <th className="text-right">Should have</th>
+              <th className="text-right">Accounted for</th>
+              <th className="text-right">Short / over</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rec.attendants.map((a) => (
+              <tr key={a.attendantId} className="border-b border-gray-800 text-gray-200">
+                <td className="py-3">{a.name}</td>
+                <td className="text-right">{formatMoney(a.expected)}</td>
+                <td className="text-right">{a.paymentsEntered ? formatMoney(a.accounted) : "—"}</td>
+                <td className={`text-right font-bold ${a.paymentsEntered ? tone(a.variance) : "text-gray-500"}`}>
+                  {a.paymentsEntered ? formatMoney(a.variance) : "Not entered"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
-      <div className="rounded-2xl bg-[#171C22] p-6">
+      {isOpen && canClose && (
+        <div className={`${panel} space-y-4`}>
+          <label className="block text-gray-400">
+            <span className="mb-2 block">Closing note (optional)</span>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={field} disabled={busy} />
+          </label>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={!readyToClose || busy}
+              className="rounded-xl bg-green-600 px-8 py-4 font-bold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:bg-gray-600"
+            >
+              {busy ? "Closing..." : "Close Shift"}
+            </button>
+          </div>
+        </div>
+      )}
 
-        <label className="mb-3 block text-gray-400">
-          Cash Counted
-        </label>
+      {isOpen && !canClose && (
+        <p className="text-sm text-gray-400">A manager or administrator closes the shift.</p>
+      )}
 
-        <input
-          type="number"
-          value={cashCounted}
-          disabled={status === "Closed"}
-          onChange={(e) =>
-            setCashCounted(e.target.value)
-          }
-          className="w-full rounded-xl bg-[#0E1116] p-4 text-xl text-white"
-        />
+      {!isOpen && (
+        <div className={`${panel} space-y-4`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-bold text-white">Bank deposits</h2>
+            <p className={`font-semibold ${Math.abs(toBank) < 0.005 ? "text-green-400" : "text-yellow-400"}`}>
+              {Math.abs(toBank) < 0.005
+                ? "All counted cash has been banked"
+                : toBank > 0
+                  ? `Still to bank: ${formatMoney(toBank)}`
+                  : `Banked ${formatMoney(-toBank)} more than was counted`}
+            </p>
+          </div>
 
-      </div>
+          {rec.deposits.length > 0 && (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-700 text-left text-gray-400">
+                  <th className="py-2">Date</th>
+                  <th>Bank</th>
+                  <th>Slip</th>
+                  <th>Recorded by</th>
+                  <th className="text-right">Amount</th>
+                  {canClose && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rec.deposits.map((d) => (
+                  <tr key={d.id} className="border-b border-gray-800 text-gray-200">
+                    <td className="py-3">{d.depositDate}</td>
+                    <td>{d.bankName}</td>
+                    <td>{d.slipNumber}</td>
+                    <td>{d.recordedBy ?? "—"}</td>
+                    <td className="text-right font-bold">{formatMoney(d.amount)}</td>
+                    {canClose && (
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          aria-label={`Remove deposit ${d.slipNumber}`}
+                          onClick={() =>
+                            window.confirm(`Remove deposit slip ${d.slipNumber}?`) &&
+                            void act(() => deleteBankDeposit(selectedId, d.id))
+                          }
+                          disabled={busy}
+                          className="p-2 text-gray-400 hover:text-red-400"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
 
-      <div className="rounded-2xl bg-[#171C22] p-6">
+          {canDeposit && (
+            <div className="grid items-end gap-3 md:grid-cols-[150px_1fr_1fr_1fr_auto]">
+              <label className="text-sm text-gray-400">
+                Date
+                <input type="date" value={deposit.date} onChange={(e) => setDeposit({ ...deposit, date: e.target.value })} className={`${field} mt-1`} />
+              </label>
+              <label className="text-sm text-gray-400">
+                Amount ({currencySymbol()})
+                <input
+                  type="number"
+                  min="0"
+                  value={deposit.amount}
+                  placeholder={toBank > 0 ? String(Math.round(toBank * 100) / 100) : ""}
+                  onChange={(e) => setDeposit({ ...deposit, amount: e.target.value })}
+                  className={`${field} mt-1`}
+                />
+              </label>
+              <label className="text-sm text-gray-400">
+                Bank
+                <input value={deposit.bank} onChange={(e) => setDeposit({ ...deposit, bank: e.target.value })} className={`${field} mt-1`} />
+              </label>
+              <label className="text-sm text-gray-400">
+                Slip number
+                <input value={deposit.slip} onChange={(e) => setDeposit({ ...deposit, slip: e.target.value })} className={`${field} mt-1`} />
+              </label>
+              <button
+                type="button"
+                onClick={handleDeposit}
+                disabled={busy}
+                className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+              >
+                Record deposit
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
-        <Row
-          label="Difference"
-          value={variance}
-          large
-          green={variance === 0}
-          red={variance < 0}
-          yellow={variance > 0}
-        />
-
-      </div>
-
-      <button
-        onClick={finishShift}
-        disabled={status === "Closed"}
-        className={`rounded-xl px-8 py-4 font-bold text-white ${
-          status === "Closed"
-            ? "bg-gray-600 cursor-not-allowed"
-            : "bg-green-600 hover:bg-green-500"
-        }`}
-      >
-        {status === "Closed"
-          ? "Shift Closed"
-          : "Close Shift"}
-      </button>
-
-    </div>
-  );
-}
-
-interface RowProps {
-  label: string;
-  value: number;
-  large?: boolean;
-  green?: boolean;
-  red?: boolean;
-  yellow?: boolean;
-}
-
-function Row({
-  label,
-  value,
-  large,
-  green,
-  red,
-  yellow,
-}: RowProps) {
-  return (
-    <div className="flex items-center justify-between">
-
-      <span className="text-gray-400">
-        {label}
-      </span>
-
-      <span
-        className={`font-bold ${
-          large ? "text-2xl" : ""
-        } ${
-          green
-            ? "text-green-400"
-            : red
-            ? "text-red-500"
-            : yellow
-            ? "text-yellow-400"
-            : "text-white"
-        }`}
-      >
-        {currencySymbol()}{" "}
-        {value.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}
-      </span>
+      {!isOpen && role === "ADMIN" && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleReopen}
+            disabled={busy}
+            className="rounded-xl border border-gray-600 px-6 py-3 text-gray-300 hover:border-red-400 hover:text-red-300"
+          >
+            Reopen shift
+          </button>
+        </div>
+      )}
 
     </div>
   );

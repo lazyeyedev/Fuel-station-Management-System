@@ -1,5 +1,4 @@
 import { useDailyStore } from "../store/dailyStore";
-import { useShiftStore } from "../store/shiftStore";
 import { loadDemoData } from "../utils/demoData";
 
 export default function DeveloperTools() {
@@ -7,23 +6,18 @@ export default function DeveloperTools() {
     (s) => s.resetDaily
   );
 
-  const resetShift = useShiftStore(
-    (s) => s.resetShift
-  );
-
   function resetEverything() {
     if (
       !window.confirm(
-        "Reset the current shift for testing?"
+        "Clear the readings held on this computer? Nothing in the database is changed."
       )
     ) {
       return;
     }
 
     resetDaily();
-    resetShift();
 
-    alert("Shift reset successfully.");
+    alert("Cleared.");
   }
 
   function loadDemo() {
@@ -58,7 +52,7 @@ export default function DeveloperTools() {
             onClick={resetEverything}
             className="rounded-xl bg-red-600 px-8 py-4 font-bold text-white hover:bg-red-500"
           >
-            Reset Shift
+            Clear Local Data
           </button>
 
         </div>

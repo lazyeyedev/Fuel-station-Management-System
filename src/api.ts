@@ -506,3 +506,160 @@ export async function getDailySales(
 
   return response.data;
 }
+
+/* =========================
+   SHIFT MONEY: PAYMENTS, EXPENSES, CLOSING, DEPOSITS
+========================= */
+
+export interface AttendantMoney {
+  cash: number;
+  momo: number;
+  card: number;
+  coupon: number;
+  credit: number;
+}
+
+export interface AttendantReconciliation {
+  attendantId: number;
+  name: string;
+  nozzles: { name: string; litres: number; amount: number }[];
+  expected: number;
+  payments: AttendantMoney;
+  paymentsEntered: boolean;
+  handedIn: number;
+  attendantExpenses: number;
+  accounted: number;
+  /** Negative = short, positive = over */
+  variance: number;
+}
+
+export type ExpensePaidFrom = "OFFICE_CASH" | "ATTENDANT_CASH";
+
+export interface ShiftExpense {
+  id: number;
+  description: string;
+  amount: number;
+  paidFrom: ExpensePaidFrom;
+  attendantId: number | null;
+  attendantName: string | null;
+  category: string;
+  notes: string;
+  approvedBy: string | null;
+  createdAt: string;
+}
+
+export interface BankDeposit {
+  id: number;
+  depositDate: string;
+  amount: number;
+  bankName: string;
+  slipNumber: string;
+  recordedBy: string | null;
+}
+
+export interface Reconciliation {
+  shift: ShiftReadings["shift"];
+  readings: { assigned: number; entered: number };
+  attendants: AttendantReconciliation[];
+  totals: AttendantMoney & {
+    expected: number;
+    attendantExpenses: number;
+    officeExpenses: number;
+    accounted: number;
+    variance: number;
+    /** Cash that should be in the box: cash handed in less office expenses */
+    expectedCash: number;
+  };
+  expenses: ShiftExpense[];
+  closing: null | {
+    closedAt: string;
+    closedBy: string | null;
+    expectedSales: number;
+    variance: number;
+    expectedCash: number;
+    cashCounted: number;
+    cashDifference: number;
+    notes: string;
+  };
+  deposits: BankDeposit[];
+}
+
+type RecResponse = { success: boolean; data: Reconciliation };
+
+export async function getReconciliation(shiftId: number): Promise<Reconciliation> {
+  return (await request<RecResponse>(`/shifts/${shiftId}/reconciliation`)).data;
+}
+
+export async function saveShiftPayments(
+  shiftId: number,
+  payments: (AttendantMoney & { attendantId: number })[]
+): Promise<Reconciliation> {
+  return (
+    await request<RecResponse>(`/shifts/${shiftId}/payments`, {
+      method: "PUT",
+      body: JSON.stringify({ payments }),
+    })
+  ).data;
+}
+
+export const EXPENSE_CATEGORIES = [
+  "Refreshments",
+  "Cleaning",
+  "Station Supplies",
+  "Repairs",
+  "Transport",
+  "Utilities",
+  "Other",
+];
+
+export async function addShiftExpense(
+  shiftId: number,
+  expense: {
+    description: string;
+    amount: number;
+    category: string;
+    paidFrom: ExpensePaidFrom;
+    attendantId: number | null;
+    notes: string;
+  }
+): Promise<Reconciliation> {
+  return (
+    await request<RecResponse>(`/shifts/${shiftId}/expenses`, {
+      method: "POST",
+      body: JSON.stringify(expense),
+    })
+  ).data;
+}
+
+export async function deleteShiftExpense(shiftId: number, expenseId: number): Promise<Reconciliation> {
+  return (await request<RecResponse>(`/shifts/${shiftId}/expenses/${expenseId}`, { method: "DELETE" })).data;
+}
+
+export async function closeShift(shiftId: number, cashCounted: number, notes: string): Promise<Reconciliation> {
+  return (
+    await request<RecResponse>(`/shifts/${shiftId}/close`, {
+      method: "POST",
+      body: JSON.stringify({ cashCounted, notes }),
+    })
+  ).data;
+}
+
+export async function reopenShift(shiftId: number): Promise<Reconciliation> {
+  return (await request<RecResponse>(`/shifts/${shiftId}/reopen`, { method: "POST" })).data;
+}
+
+export async function addBankDeposit(
+  shiftId: number,
+  deposit: { depositDate: string; amount: number; bankName: string; slipNumber: string }
+): Promise<Reconciliation> {
+  return (
+    await request<RecResponse>(`/shifts/${shiftId}/deposits`, {
+      method: "POST",
+      body: JSON.stringify(deposit),
+    })
+  ).data;
+}
+
+export async function deleteBankDeposit(shiftId: number, depositId: number): Promise<Reconciliation> {
+  return (await request<RecResponse>(`/shifts/${shiftId}/deposits/${depositId}`, { method: "DELETE" })).data;
+}
