@@ -1,3 +1,4 @@
+import { currencySymbol } from "../utils/stationConfig";
 import { useState } from "react";
 import { useExpenseStore } from "../store/expenseStore";
 import { useStationStore } from "../store/stationStore";
@@ -77,7 +78,7 @@ export default function CashExpenses() {
 
           <div>
             <label className="mb-2 block text-gray-400">
-              Amount (GH₵)
+              Amount ({currencySymbol()})
             </label>
 
             <input
@@ -169,7 +170,7 @@ export default function CashExpenses() {
           </h2>
 
           <h2 className="font-bold text-green-400">
-            Total: GH₵ {totalExpenses().toFixed(2)}
+            Total: {currencySymbol()} {totalExpenses().toFixed(2)}
           </h2>
 
         </div>
@@ -201,7 +202,7 @@ export default function CashExpenses() {
                   <td>{expense.paidFrom}</td>
                   <td>{expense.category}</td>
                   <td className="text-right font-bold text-yellow-400">
-                    GH₵ {expense.amount.toFixed(2)}
+                    {currencySymbol()} {expense.amount.toFixed(2)}
                   </td>
                 </tr>
               ))}

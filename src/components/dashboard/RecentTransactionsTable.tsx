@@ -5,7 +5,7 @@ interface RecentTransactionsTableProps {
   transactions: Transaction[]
 }
 
-const fuelBadgeStyles: Record<Transaction['fuelType'], string> = {
+const fuelBadgeStyles: Record<string, string> = {
   Super: 'bg-primary/15 text-primary',
   Diesel: 'bg-amber-500/15 text-amber-400',
   Premium: 'bg-accent/15 text-accent',

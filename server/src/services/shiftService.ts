@@ -1,4 +1,7 @@
+import type { RowDataPacket } from "mysql2/promise";
+
 import pool from "../config/database";
+import { HttpError } from "../utils/httpError";
 
 export async function getShifts(stationId?: number) {
   let query = `
@@ -7,7 +10,7 @@ export async function getShifts(stationId?: number) {
       s.station_id,
       st.name AS station_name,
       st.code AS station_code,
-      s.shift_date,
+      DATE_FORMAT(s.shift_date, '%Y-%m-%d') AS shift_date,
       s.shift_type,
       s.manager_id,
       s.status,
@@ -25,7 +28,7 @@ export async function getShifts(stationId?: number) {
     params.push(stationId);
   }
 
-  query += ` ORDER BY s.shift_date DESC, s.opened_at DESC`;
+  query += ` ORDER BY s.shift_date DESC, FIELD(s.shift_type, 'MORNING', 'AFTERNOON', 'NIGHT') DESC, s.id DESC`;
 
   const [rows] = await pool.query(query, params);
 
@@ -40,7 +43,7 @@ export async function getShiftById(id: number) {
         s.station_id,
         st.name AS station_name,
         st.code AS station_code,
-        s.shift_date,
+        DATE_FORMAT(s.shift_date, '%Y-%m-%d') AS shift_date,
         s.shift_type,
         s.manager_id,
         s.status,
@@ -165,10 +168,59 @@ interface CreateShiftData {
 }
 
 export async function createShift(data: CreateShiftData) {
+  if (data.assignments.length === 0) {
+    throw new HttpError("Assign at least one nozzle to an attendant.");
+  }
+
+  const nozzleIds = data.assignments.map((a) => a.nozzleId);
+
+  if (new Set(nozzleIds).size !== nozzleIds.length) {
+    throw new HttpError("A nozzle can only be assigned once per shift.");
+  }
+
+  const [nozzles] = await pool.query<RowDataPacket[]>(
+    `SELECT n.id FROM nozzles n INNER JOIN pumps p ON p.id = n.pump_id
+      WHERE n.id IN (?) AND p.station_id = ? AND n.active = 1 AND p.active = 1`,
+    [nozzleIds, data.stationId]
+  );
+
+  if (nozzles.length !== nozzleIds.length) {
+    throw new HttpError("One of the nozzles no longer exists. Reload the page and try again.");
+  }
+
+  const attendantIds = [...new Set(data.assignments.map((a) => a.attendantId))];
+
+  const [attendants] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM attendants WHERE id IN (?) AND station_id = ? AND active = 1",
+    [attendantIds, data.stationId]
+  );
+
+  if (attendants.length !== attendantIds.length) {
+    throw new HttpError("One of the attendants has been removed. Reload the page and try again.");
+  }
+
   const connection = await pool.getConnection();
 
   try {
     await connection.beginTransaction();
+
+    // One shift of each type per day. Locking the station row makes two
+    // simultaneous requests wait for each other instead of both getting in.
+    await connection.query("SELECT id FROM stations WHERE id = ? FOR UPDATE", [
+      data.stationId,
+    ]);
+
+    const [existing] = await connection.query<RowDataPacket[]>(
+      "SELECT id FROM shifts WHERE station_id = ? AND shift_date = ? AND shift_type = ?",
+      [data.stationId, data.shiftDate, data.shiftType]
+    );
+
+    if (existing.length > 0) {
+      throw new HttpError(
+        `There is already a ${data.shiftType.toLowerCase()} shift on ${data.shiftDate}.`,
+        409
+      );
+    }
 
     const [shiftResult] = await connection.query(
       `

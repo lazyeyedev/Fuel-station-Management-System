@@ -1,3 +1,4 @@
+import { currencySymbol } from "../../utils/stationConfig";
 interface Props {
   expected: number;
   cashSubmitted: number;
@@ -139,7 +140,7 @@ function Row({
             : "text-white"
         }`}
       >
-        GH₵ {money(value)}
+        {currencySymbol()} {money(value)}
       </span>
 
     </div>

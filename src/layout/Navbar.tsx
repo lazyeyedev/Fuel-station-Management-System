@@ -1,6 +1,10 @@
-import { Bell, Search, UserCircle } from 'lucide-react'
+import { Bell, LogOut, Search, UserCircle } from 'lucide-react'
+import { useAuthStore } from '../store/authStore'
 
 export default function Navbar() {
+  const user = useAuthStore((s) => s.user)
+  const signOut = useAuthStore((s) => s.signOut)
+
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-6">
       <div className="flex w-full max-w-md items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2">
@@ -22,10 +26,25 @@ export default function Navbar() {
 
         <div className="flex items-center gap-2 rounded-xl border border-border bg-bg px-3 py-1.5">
           <UserCircle size={22} className="text-primary" />
-          <span className="text-sm font-medium text-text-primary">
-            Admin
-          </span>
+          <div className="leading-tight">
+            <span className="block text-sm font-medium text-text-primary">
+              {user?.fullName}
+            </span>
+            <span className="block text-xs capitalize text-text-secondary">
+              {user?.role.toLowerCase()}
+            </span>
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={signOut}
+          title="Sign out"
+          aria-label="Sign out"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-bg text-text-secondary transition-colors hover:text-text-primary"
+        >
+          <LogOut size={18} />
+        </button>
       </div>
     </header>
   )

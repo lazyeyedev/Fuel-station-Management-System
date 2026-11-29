@@ -2,8 +2,12 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import pool from "./config/database";
+import { getJwtSecret } from "./config/env";
 import shiftRoutes from "./routes/shiftRoutes";
 import attendantRoutes from "./routes/attendantRoutes";
+import authRoutes from "./routes/authRoutes";
+import configRoutes from "./routes/configRoutes";
+import { requireAuth } from "./middleware/requireAuth";
 import { runMigrations } from "./db/migrationRunner";
 
 dotenv.config();
@@ -16,25 +20,19 @@ const app = express();
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
     credentials: true,
   })
 );
 
 app.use(express.json());
 
-// temporary request logger: shows every request hitting the backend
-app.use((req, _res, next) => {
-  console.log(`${req.method} ${req.url}`);
-  next();
-});
-
 /* =========================
    ROUTES
-========================= */
 
-app.use("/api/shifts", shiftRoutes);
-app.use("/api/attendants", attendantRoutes);
+   Public:  /api/health and /api/auth/*
+   Private: everything else. Add new routes behind requireAuth.
+========================= */
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -43,7 +41,13 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.get("/api/db-test", async (_req, res) => {
+app.use("/api/auth", authRoutes);
+
+app.use("/api/config", requireAuth, configRoutes);
+app.use("/api/shifts", requireAuth, shiftRoutes);
+app.use("/api/attendants", requireAuth, attendantRoutes);
+
+app.get("/api/db-test", requireAuth, async (_req, res) => {
   try {
     const [rows] = await pool.query("SELECT 1 AS connected");
 
@@ -69,6 +73,9 @@ app.get("/api/db-test", async (_req, res) => {
 const PORT = Number(process.env.PORT) || 5000;
 
 async function start() {
+  // Refuse to run with a missing or weak token secret
+  getJwtSecret();
+
   // Bring the database schema up to date before accepting requests
   await runMigrations();
 
@@ -78,6 +85,6 @@ async function start() {
 }
 
 start().catch((error) => {
-  console.error("Startup failed:", error);
+  console.error("Startup failed:", error.message || error);
   process.exit(1);
 });

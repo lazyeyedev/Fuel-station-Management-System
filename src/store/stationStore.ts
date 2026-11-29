@@ -6,6 +6,7 @@ import {
   deactivateAttendant as apiDeactivateAttendant,
   type Attendant as ApiAttendant,
 } from "../api";
+import { currentStationId } from "./configStore";
 
 export interface Attendant {
   id: number;
@@ -82,7 +83,7 @@ export const useStationStore = create<StationStore>((set) => ({
 
     try {
       const created = await apiCreateAttendant({
-        stationId: 1,
+        stationId: currentStationId(),
         fullName: name,
         phone: phone || null,
       });

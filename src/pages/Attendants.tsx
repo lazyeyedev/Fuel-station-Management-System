@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStationStore } from "../store/stationStore";
+import { currentStationId } from "../store/configStore";
 
 export default function Attendants() {
   const attendants = useStationStore((state) => state.attendants);
@@ -16,7 +17,7 @@ export default function Attendants() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    loadAttendants(1);
+    loadAttendants(currentStationId());
   }, [loadAttendants]);
 
   async function handleAddAttendant() {

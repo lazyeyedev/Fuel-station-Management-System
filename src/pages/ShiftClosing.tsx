@@ -1,3 +1,4 @@
+import { currencySymbol } from "../utils/stationConfig";
 import { useState } from "react";
 
 import { useDailyStore } from "../store/dailyStore";
@@ -27,12 +28,6 @@ export default function ShiftClosing() {
 
   const [cashCounted, setCashCounted] =
     useState("");
-
-  const money = (value: number) =>
-    value.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
 
   const cashExpenses = expenses.reduce(
     (sum, e) => sum + e.amount,
@@ -208,7 +203,7 @@ function Row({
             : "text-white"
         }`}
       >
-        GH₵{" "}
+        {currencySymbol()}{" "}
         {value.toLocaleString(undefined, {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,

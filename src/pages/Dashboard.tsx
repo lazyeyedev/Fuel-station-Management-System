@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   Clock,
@@ -7,55 +8,104 @@ import {
   Droplets,
 } from "lucide-react";
 
+import { getDailySales, getShifts, type DailySales, type Shift } from "../api";
 import { useStationStore } from "../store/stationStore";
-import { useDailyStore } from "../store/dailyStore";
 import { useTankStore } from "../store/tankStore";
+import { useConfigStore } from "../store/configStore";
+import { formatMoney, formatNumber } from "../utils/stationConfig";
+import { localDateString } from "../utils/dates";
 
 import StatCard from "../components/dashboard/StatCard";
 import TankStatusPanel from "../components/dashboard/TankStatusPanel";
 
+const shiftLabel: Record<Shift["shift_type"], string> = {
+  MORNING: "Morning",
+  AFTERNOON: "Afternoon",
+  NIGHT: "Night",
+};
+
 export default function Dashboard() {
+  const config = useConfigStore((s) => s.config)!;
   const attendants = useStationStore((s) => s.attendants);
-  const daily = useDailyStore((s) => s.daily);
+  const levels = useTankStore((s) => s.levels);
 
-  // NEW: Live tanks from the shared store
-  const tanks = useTankStore((s) => s.tanks);
+  const station = config.station!;
+  const nozzleCount = config.pumps.reduce((n, p) => n + p.nozzles.length, 0);
 
-  const today = new Date().toLocaleDateString();
+  const [latestShift, setLatestShift] = useState<Shift | null>(null);
+  const [shiftLoaded, setShiftLoaded] = useState(false);
+  const [sales, setSales] = useState<DailySales | null>(null);
 
-  const money = (v: number) =>
-    `GH₵ ${v.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+  useEffect(() => {
+    getDailySales(station.id, localDateString())
+      .then(setSales)
+      .catch(() => {
+        // Shown as zero
+      });
+  }, [station.id]);
 
-  const litres = (v: number) =>
-    `${v.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+  const fuelLitres = (code: string) =>
+    sales?.byFuel.find((f) => f.code === code)?.litres ?? 0;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getShifts(station.id)
+      .then((shifts) => {
+        if (!cancelled) setLatestShift(shifts[0] ?? null);
+      })
+      .catch(() => {
+        // The dashboard still works without it
+      })
+      .finally(() => {
+        if (!cancelled) setShiftLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [station.id]);
+
+  const tanks = useMemo(
+    () =>
+      config.tanks.map((t) => ({
+        ...t,
+        currentLitres: levels[t.id] ?? null,
+      })),
+    [config.tanks, levels]
+  );
+
+  const shiftText = !shiftLoaded
+    ? "..."
+    : latestShift
+      ? `${shiftLabel[latestShift.shift_type]} (${latestShift.status.toLowerCase()})`
+      : "No shift yet";
 
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
-        <h1 className="text-3xl font-bold text-white">
-          Shell Forecourt Management System
-        </h1>
+        {station.brandName && (
+          <p className="text-sm font-semibold uppercase tracking-wide text-green-400">
+            {station.brandName}
+          </p>
+        )}
 
-        <div className="mt-6 grid grid-cols-4 gap-4">
+        <h1 className="text-3xl font-bold text-white">{station.name}</h1>
+
+        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
           <div className="flex items-center gap-3">
             <Calendar className="text-green-400" />
             <div>
               <p className="text-xs text-gray-400">Date</p>
-              <h3 className="text-white">{today}</h3>
+              <h3 className="text-white">{new Date().toLocaleDateString()}</h3>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             <Clock className="text-green-400" />
             <div>
-              <p className="text-xs text-gray-400">Shift</p>
-              <h3 className="text-white">Morning</h3>
+              <p className="text-xs text-gray-400">Latest shift</p>
+              <h3 className="text-white">{shiftText}</h3>
             </div>
           </div>
 
@@ -71,7 +121,7 @@ export default function Dashboard() {
             <Fuel className="text-green-400" />
             <div>
               <p className="text-xs text-gray-400">Active Nozzles</p>
-              <h3 className="text-white">11</h3>
+              <h3 className="text-white">{nozzleCount}</h3>
             </div>
           </div>
         </div>
@@ -83,7 +133,7 @@ export default function Dashboard() {
           data={{
             id: "sales",
             label: "Today's Sales",
-            value: money(daily.totalSales),
+            value: formatMoney(sales?.totalSales ?? 0),
             delta: "",
             trend: "up",
           }}
@@ -94,39 +144,29 @@ export default function Dashboard() {
           data={{
             id: "litres",
             label: "Today's Litres",
-            value: litres(daily.totalLitres),
+            value: formatNumber(sales?.totalLitres ?? 0),
             unit: "L",
             delta: "",
             trend: "up",
           }}
         />
 
-        <StatCard
-          icon={Fuel}
-          data={{
-            id: "super",
-            label: "Super Sold",
-            value: litres(daily.superLitres),
-            unit: "L",
-            delta: "",
-            trend: "up",
-          }}
-        />
-
-        <StatCard
-          icon={Fuel}
-          data={{
-            id: "diesel",
-            label: "Diesel Sold",
-            value: litres(daily.dieselLitres),
-            unit: "L",
-            delta: "",
-            trend: "up",
-          }}
-        />
+        {config.fuelTypes.map((fuel) => (
+          <StatCard
+            key={fuel.code}
+            icon={Fuel}
+            data={{
+              id: fuel.code,
+              label: `${fuel.name} Sold`,
+              value: formatNumber(fuelLitres(fuel.code)),
+              unit: "L",
+              delta: "",
+              trend: "up",
+            }}
+          />
+        ))}
       </div>
 
-      {/* Live tank data */}
       <TankStatusPanel tanks={tanks} />
     </div>
   );

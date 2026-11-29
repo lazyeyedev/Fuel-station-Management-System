@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useConfigStore } from "../store/configStore";
+import { currencySymbol } from "../utils/stationConfig";
 
 export default function Receipts() {
   const today = new Date().toISOString().split("T")[0];
@@ -7,9 +9,14 @@ export default function Receipts() {
   const [receiptNo, setReceiptNo] = useState("");
   const [date, setDate] = useState(today);
 
-  const [fuelType, setFuelType] = useState("Super");
+  const config = useConfigStore((s) => s.config)!;
 
-  const [tank, setTank] = useState("Super Tank");
+  const tankFor = (fuelCode: string) =>
+    String(config.tanks.find((t) => t.fuelCode === fuelCode)?.id ?? "");
+
+  const [fuelType, setFuelType] = useState(config.fuelTypes[0]?.code ?? "");
+
+  const [tank, setTank] = useState(() => tankFor(config.fuelTypes[0]?.code ?? ""));
 
   const [litres, setLitres] = useState("");
 
@@ -31,6 +38,11 @@ export default function Receipts() {
 
     if (!receiptNo.trim()) {
       alert("Enter receipt number.");
+      return;
+    }
+
+    if (!tank) {
+      alert("Choose the tank this fuel went into.");
       return;
     }
 
@@ -119,17 +131,13 @@ export default function Receipts() {
               value={fuelType}
               onChange={(e)=>{
                 setFuelType(e.target.value);
-
-                if(e.target.value==="Super"){
-                  setTank("Super Tank");
-                }else{
-                  setTank("Diesel Tank 1");
-                }
+                setTank(tankFor(e.target.value));
               }}
               className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
             >
-              <option>Super</option>
-              <option>Diesel</option>
+              {config.fuelTypes.map((f) => (
+                <option key={f.code} value={f.code}>{f.name}</option>
+              ))}
             </select>
 
           </div>
@@ -145,9 +153,11 @@ export default function Receipts() {
               onChange={(e)=>setTank(e.target.value)}
               className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
             >
-              <option>Super Tank</option>
-              <option>Diesel Tank 1</option>
-              <option>Diesel Tank 2</option>
+              {config.tanks
+                .filter((t) => t.fuelCode === fuelType)
+                .map((t) => (
+                  <option key={t.id} value={String(t.id)}>{t.name}</option>
+                ))}
             </select>
 
           </div>
@@ -190,7 +200,7 @@ export default function Receipts() {
 
             <input
               readOnly
-              value={`GH₵ ${total.toLocaleString(undefined,{
+              value={`${currencySymbol()} ${total.toLocaleString(undefined,{
                 minimumFractionDigits:2,
                 maximumFractionDigits:2,
               })}`}

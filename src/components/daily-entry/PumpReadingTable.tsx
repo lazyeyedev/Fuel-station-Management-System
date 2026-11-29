@@ -1,229 +1,164 @@
-import React from "react";
-import { useStationStore } from "../../store/stationStore";
-import type { NozzleAssignment } from "../../store/stationStore";
+import { CheckCircle2 } from "lucide-react";
 
-interface Nozzle {
-  name: string;
-  fuel: "Super" | "Diesel";
-  opening: string;
-  closing: string;
-}
+import type { ShiftReadingNozzle } from "../../api";
+import { currencySymbol, formatNumber } from "../../utils/stationConfig";
+import { evaluateRow, isChanged, type ReadingInput } from "./types";
 
 interface Props {
-  nozzles: Nozzle[];
-  setNozzles: React.Dispatch<React.SetStateAction<Nozzle[]>>;
-  superPrice: string;
-  dieselPrice: string;
+  nozzles: ShiftReadingNozzle[];
+  inputs: Record<number, ReadingInput>;
+  onChange: (nozzleId: number, field: keyof ReadingInput, value: string) => void;
   canEdit: boolean;
+  canOverrideOpening: boolean;
 }
-
-const pumps = [
-  {
-    title: "Pump 1",
-    items: ["Pump 1 - Super", "Pump 1 - Diesel"],
-  },
-  {
-    title: "Pump 2",
-    items: ["Pump 2 - Diesel"],
-  },
-  {
-    title: "Pump 3",
-    items: [
-      "Pump 3 - Super 1",
-      "Pump 3 - Super 2",
-      "Pump 3 - Diesel 1",
-      "Pump 3 - Diesel 2",
-      "Pump 3 - Diesel 3",
-      "Pump 3 - Diesel 4",
-    ],
-  },
-  {
-    title: "Pump 4",
-    items: ["Pump 4 - Super", "Pump 4 - Diesel"],
-  },
-];
-
-const format = (value: number) =>
-  value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 export default function PumpReadingTable({
   nozzles,
-  setNozzles,
-  superPrice,
-  dieselPrice,
+  inputs,
+  onChange,
   canEdit,
+  canOverrideOpening,
 }: Props) {
-  const assignments = useStationStore(
-    (state) => state.assignments
+  const pumps = [...new Map(nozzles.map((n) => [n.pumpId, n])).values()].sort(
+    (a, b) => a.pumpNumber - b.pumpNumber
   );
 
-  function attendantFor(nozzle: string) {
-    const found = assignments.find(
-      (a: NozzleAssignment) => a.nozzle === nozzle
-    );
-
-    return found?.attendant || "Not Assigned";
-  }
+  const inputClass = (enabled: boolean) =>
+    `w-28 rounded-lg p-2 ${
+      enabled
+        ? "bg-[#0E1116] text-white"
+        : "cursor-not-allowed bg-gray-800 text-gray-400"
+    }`;
 
   return (
     <div className="space-y-6">
 
       {pumps.map((pump) => (
 
-        <div
-          key={pump.title}
-          className="rounded-2xl border border-white/10 bg-[#171C22] p-6"
-        >
+        <div key={pump.pumpId} className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
 
-          <h2 className="mb-5 text-2xl font-bold text-green-400">
-            {pump.title}
-          </h2>
+          <h2 className="mb-5 text-2xl font-bold text-green-400">{pump.pumpName}</h2>
 
-          <table className="w-full">
+          <div className="overflow-x-auto">
+            <table className="w-full">
 
-            <thead>
+              <thead>
+                <tr className="border-b border-gray-700 text-left text-sm text-gray-400">
+                  <th className="py-3">Nozzle</th>
+                  <th>Attendant</th>
+                  <th>Opening</th>
+                  <th>Closing</th>
+                  <th title="Fuel drawn to test the pump and poured back into the tank">
+                    Pump test (L)
+                  </th>
+                  <th>Litres sold</th>
+                  <th>Amount ({currencySymbol()})</th>
+                  <th></th>
+                </tr>
+              </thead>
 
-              <tr className="border-b border-gray-700 text-gray-400">
+              <tbody>
+                {nozzles
+                  .filter((n) => n.pumpId === pump.pumpId)
+                  .map((n) => {
+                    const input = inputs[n.nozzleId];
+                    const result = evaluateRow(n, input);
+                    const openingLocked =
+                      !canEdit || (n.previousClosing !== null && !canOverrideOpening);
+                    const changed = isChanged(n, input);
 
-                <th className="py-3 text-left">
-                  Nozzle
-                </th>
+                    return (
+                      <tr key={n.nozzleId} className="border-b border-gray-800 align-top">
 
-                <th className="text-left">
-                  Attendant
-                </th>
+                        <td className="py-4 text-white">{n.nozzleName}</td>
 
-                <th>Opening</th>
+                        <td className="py-4 font-semibold text-cyan-400">{n.attendantName}</td>
 
-                <th>Closing</th>
+                        <td className="py-3">
+                          <input
+                            type="number"
+                            min="0"
+                            aria-label={`${n.nozzleName} opening`}
+                            value={input.opening}
+                            disabled={openingLocked}
+                            onChange={(e) => onChange(n.nozzleId, "opening", e.target.value)}
+                            className={inputClass(!openingLocked)}
+                          />
+                          {n.previousClosing !== null && (
+                            <p className="mt-1 text-xs text-gray-500">
+                              Last shift closed at {formatNumber(n.previousClosing)}
+                            </p>
+                          )}
+                          {n.previousClosing === null && canEdit && (
+                            <p className="mt-1 text-xs text-yellow-500">First reading: enter it</p>
+                          )}
+                        </td>
 
-                <th>Litres</th>
+                        <td className="py-3">
+                          <input
+                            type="number"
+                            min="0"
+                            aria-label={`${n.nozzleName} closing`}
+                            value={input.closing}
+                            disabled={!canEdit}
+                            onChange={(e) => onChange(n.nozzleId, "closing", e.target.value)}
+                            className={inputClass(canEdit)}
+                          />
+                        </td>
 
-                <th>Amount (GH₵)</th>
+                        <td className="py-3">
+                          <input
+                            type="number"
+                            min="0"
+                            aria-label={`${n.nozzleName} pump test`}
+                            value={input.test}
+                            placeholder="0"
+                            disabled={!canEdit}
+                            onChange={(e) => onChange(n.nozzleId, "test", e.target.value)}
+                            className={inputClass(canEdit)}
+                          />
+                        </td>
 
-              </tr>
+                        <td
+                          className={`py-4 font-bold ${
+                            result.state === "invalid"
+                              ? "text-red-500"
+                              : result.state === "ok"
+                                ? "text-green-400"
+                                : "text-gray-500"
+                          }`}
+                        >
+                          {result.state === "ok" && formatNumber(result.litres)}
+                          {result.state === "empty" && "—"}
+                          {result.state === "invalid" && (
+                            <span className="text-sm font-medium">{result.message}</span>
+                          )}
+                        </td>
 
-            </thead>
+                        <td className="py-4 font-bold text-yellow-400">
+                          {result.state === "ok" ? formatNumber(result.amount) : "—"}
+                        </td>
 
-            <tbody>
+                        <td className="py-4 text-right">
+                          {n.saved && !changed && (
+                            <CheckCircle2
+                              size={18}
+                              className="inline text-green-500"
+                              aria-label="Saved"
+                            />
+                          )}
+                          {changed && (
+                            <span className="text-xs font-medium text-yellow-400">Not saved</span>
+                          )}
+                        </td>
 
-              {pump.items.map((item) => {
+                      </tr>
+                    );
+                  })}
+              </tbody>
 
-                const index = nozzles.findIndex(
-                  (n) => n.name === item
-                );
-
-                const nozzle = nozzles[index];
-
-                const opening = Number(nozzle.opening || 0);
-
-const hasClosing =
-  nozzle.closing.trim() !== "";
-
-const closing = Number(nozzle.closing || 0);
-
-const litres = hasClosing
-  ? closing - opening
-  : 0;
-
-const price =
-  nozzle.fuel === "Super"
-    ? Number(superPrice || 0)
-    : Number(dieselPrice || 0);
-
-const amount = litres * price;
-
-                return (
-
-                  <tr
-                    key={nozzle.name}
-                    className="border-b border-gray-800"
-                  >
-
-                    <td className="py-4 text-white">
-                      {nozzle.name}
-                    </td>
-
-                    <td className="font-semibold text-cyan-400">
-                      {attendantFor(nozzle.name)}
-                    </td>
-
-                    <td>
-
-                      <input
-                        type="number"
-                        value={nozzle.opening}
-                        disabled={!canEdit}
-                        onChange={(e) => {
-                          const copy = [...nozzles];
-                          copy[index].opening = e.target.value;
-                          setNozzles(copy);
-                        }}
-                        className={`w-28 rounded-lg p-2 ${
-                          canEdit
-                            ? "bg-[#0E1116] text-white"
-                            : "cursor-not-allowed bg-gray-700 text-gray-400"
-                        }`}
-                      />
-
-                    </td>
-
-                    <td>
-
-                      <input
-                        type="number"
-                        value={nozzle.closing}
-                        disabled={!canEdit}
-                        onChange={(e) => {
-                          const copy = [...nozzles];
-                          copy[index].closing = e.target.value;
-                          setNozzles(copy);
-                        }}
-                        className={`w-28 rounded-lg p-2 ${
-                          canEdit
-                            ? "bg-[#0E1116] text-white"
-                            : "cursor-not-allowed bg-gray-700 text-gray-400"
-                        }`}
-                      />
-
-                    </td>
-
-                    <td
-  className={`font-bold ${
-    !hasClosing
-      ? "text-gray-500"
-      : litres < 0
-      ? "text-red-500"
-      : "text-green-400"
-  }`}
->
-  {!hasClosing
-    ? "—"
-    : litres < 0
-    ? "Invalid"
-    : format(litres)}
-</td>
-
-<td className="font-bold text-yellow-400">
-  {!hasClosing
-    ? "—"
-    : litres < 0
-    ? "-"
-    : format(amount)}
-</td>
-
-                  </tr>
-
-                );
-
-              })}
-
-            </tbody>
-
-          </table>
+            </table>
+          </div>
 
         </div>
 

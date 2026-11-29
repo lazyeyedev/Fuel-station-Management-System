@@ -1,52 +1,25 @@
 import { create } from "zustand";
 
-export interface Tank {
-  id: string;
-  fuelType: string;
-  capacityLitres: number;
-  currentLitres: number;
-}
-
+/**
+ * Last known litres in each tank, keyed by tank id. The tanks themselves
+ * (names, sizes, alert levels) come from the station configuration.
+ * Still kept in memory: saving tank readings to the database is a later phase.
+ */
 interface TankStore {
-  tanks: Tank[];
+  levels: Record<number, number>;
 
-  updateTank: (
-    id: string,
-    currentLitres: number
-  ) => void;
+  setLevel: (tankId: number, litres: number) => void;
+
+  resetLevels: () => void;
 }
 
 export const useTankStore = create<TankStore>((set) => ({
-  tanks: [
-    {
-      id: "tank-super",
-      fuelType: "Super Tank",
-      capacityLitres: 45000,
-      currentLitres: 32000,
-    },
-    {
-      id: "tank-diesel1",
-      fuelType: "Diesel Tank 1",
-      capacityLitres: 45000,
-      currentLitres: 21000,
-    },
-    {
-      id: "tank-diesel2",
-      fuelType: "Diesel Tank 2",
-      capacityLitres: 36000,
-      currentLitres: 14000,
-    },
-  ],
+  levels: {},
 
-  updateTank: (id, currentLitres) =>
+  setLevel: (tankId, litres) =>
     set((state) => ({
-      tanks: state.tanks.map((tank) =>
-        tank.id === id
-          ? {
-              ...tank,
-              currentLitres,
-            }
-          : tank
-      ),
+      levels: { ...state.levels, [tankId]: litres },
     })),
+
+  resetLevels: () => set({ levels: {} }),
 }));

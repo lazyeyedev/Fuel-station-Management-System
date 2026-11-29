@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { currencySymbol } from "../../utils/stationConfig";
 interface Props {
   customer: string;
   outstanding: number;
@@ -70,7 +71,7 @@ export default function ReceivePaymentModal({
             </p>
 
             <p className="font-bold text-yellow-400">
-              GH₵ {money(outstanding)}
+              {currencySymbol()} {money(outstanding)}
             </p>
           </div>
 

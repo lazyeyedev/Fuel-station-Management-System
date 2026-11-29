@@ -1,8 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { Droplet } from 'lucide-react'
 import { navItems } from '../routes/navItems'
+import { useConfigStore } from '../store/configStore'
 
 export default function Sidebar() {
+  const station = useConfigStore((s) => s.config?.station)
+
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-surface">
       <div className="flex items-center gap-2 px-6 py-6">
@@ -10,8 +13,12 @@ export default function Sidebar() {
           <Droplet size={20} strokeWidth={2.5} />
         </div>
         <div>
-          <p className="text-sm font-semibold leading-none text-text-primary">SHELL</p>
-          <p className="text-xs leading-none text-text-secondary mt-1">Station Manager</p>
+          <p className="text-sm font-semibold uppercase leading-none text-text-primary">
+            {station?.brandName || station?.name || 'Station'}
+          </p>
+          <p className="mt-1 text-xs leading-none text-text-secondary">
+            {station?.brandName ? station.name : 'Station Manager'}
+          </p>
         </div>
       </div>
 

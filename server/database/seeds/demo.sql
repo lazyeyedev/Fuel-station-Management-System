@@ -1,14 +1,14 @@
 -- Demo data for development only. Real customers are configured through
 -- the setup wizard (coming later), not through this file.
 
-INSERT INTO stations (name, code, location, phone, currency)
-VALUES ('Demo Fuel Station', 'DEMO-001', 'Ghana', '', 'GHS');
+INSERT INTO stations (name, brand_name, code, location, phone, currency)
+VALUES ('Demo Fuel Station', 'Demo Fuels', 'DEMO-001', 'Accra', '', 'GHS');
 
 INSERT INTO fuel_types (code, name, unit)
 VALUES ('PMS', 'Super Petrol', 'litre'), ('AGO', 'Diesel', 'litre');
 
 INSERT INTO fuel_prices (station_id, fuel_type_id, price_per_litre, effective_from)
-SELECT s.id, f.id, 0.00, NOW()
+SELECT s.id, f.id, CASE f.code WHEN 'PMS' THEN 14.50 ELSE 15.20 END, NOW()
 FROM stations s CROSS JOIN fuel_types f
 WHERE s.code = 'DEMO-001';
 
@@ -48,6 +48,21 @@ FROM stations s JOIN fuel_types f ON f.code = 'AGO' WHERE s.code = 'DEMO-001';
 INSERT INTO tanks (station_id, tank_number, name, fuel_type_id, capacity_litres)
 SELECT s.id, 3, 'Diesel Tank 2', f.id, 36000
 FROM stations s JOIN fuel_types f ON f.code = 'AGO' WHERE s.code = 'DEMO-001';
+
+-- Which tank feeds each nozzle: Super from tank 1, diesel on pumps 1, 2 and 4
+-- from tank 2, diesel on pump 3 from tank 3
+UPDATE nozzles n
+  INNER JOIN pumps p ON p.id = n.pump_id
+  INNER JOIN stations s ON s.id = p.station_id
+  INNER JOIN fuel_types f ON f.id = n.fuel_type_id
+  INNER JOIN tanks t ON t.station_id = s.id
+     AND t.tank_number = CASE
+           WHEN f.code = 'PMS' THEN 1
+           WHEN p.pump_number = 3 THEN 3
+           ELSE 2
+         END
+   SET n.tank_id = t.id
+ WHERE s.code = 'DEMO-001';
 
 INSERT INTO attendants (station_id, full_name)
 SELECT s.id, v.name

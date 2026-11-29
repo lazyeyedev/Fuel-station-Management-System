@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   createShift,
   getShiftOptions,
   type ShiftOptionAttendant,
   type ShiftOptionNozzle,
 } from "../api";
+import { currentStationId } from "../store/configStore";
+import { useAuthStore } from "../store/authStore";
+import { useDailyStore } from "../store/dailyStore";
+import { localDateString } from "../utils/dates";
 
 interface Assignment {
   nozzle: ShiftOptionNozzle;
@@ -12,19 +17,20 @@ interface Assignment {
 }
 
 export default function ShiftAssignment() {
-  const stationId = 1;
+  const stationId = currentStationId();
 
-  const [date] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const [date, setDate] = useState(localDateString());
+
+  const navigate = useNavigate();
+  const userName = useAuthStore((s) => s.user?.fullName);
+  const loadShift = useDailyStore((s) => s.loadShift);
+  const [createdShiftId, setCreatedShiftId] = useState<number | null>(null);
 
   const [shift, setShift] = useState<
     "MORNING" | "AFTERNOON" | "NIGHT"
   >("MORNING");
 
-  const [manager, setManager] = useState("");
-
-  const [nozzles, setNozzles] = useState<
+  const [, setNozzles] = useState<
     ShiftOptionNozzle[]
   >([]);
 
@@ -108,6 +114,7 @@ export default function ShiftAssignment() {
     try {
       setSaving(true);
       setError("");
+      setCreatedShiftId(null);
 
       const response = await createShift({
         stationId,
@@ -125,9 +132,8 @@ export default function ShiftAssignment() {
           ),
       });
 
-      alert(
-        `Shift ${response.data.id} created successfully.`
-      );
+      setCreatedShiftId(response.data.id);
+      void loadShift(response.data.id);
     } catch (err) {
       console.error(err);
 
@@ -160,26 +166,45 @@ export default function ShiftAssignment() {
         </div>
       )}
 
+      {createdShiftId !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4">
+          <p className="text-green-300">Shift saved. Its readings are entered in Daily Entry.</p>
+          <button
+            type="button"
+            onClick={() => navigate(`/daily-entry?shift=${createdShiftId}`)}
+            className="rounded-xl bg-green-600 px-5 py-2 font-semibold text-white hover:bg-green-500"
+          >
+            Enter readings
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-3 gap-4 rounded-2xl bg-[#171C22] p-6">
 
-        <input
-          type="date"
-          value={date}
-          readOnly
-          className="rounded-xl bg-[#0E1116] p-3 text-white"
-        />
+        <label className="text-sm text-gray-400">
+          <span className="mb-1 block">Date</span>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => { setDate(e.target.value); setCreatedShiftId(null); }}
+            className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
+          />
+        </label>
 
-        <select
+        <label className="text-sm text-gray-400">
+          <span className="mb-1 block">Shift</span>
+          <select
           value={shift}
-          onChange={(e) =>
+          onChange={(e) => {
+            setCreatedShiftId(null);
             setShift(
               e.target.value as
                 | "MORNING"
                 | "AFTERNOON"
                 | "NIGHT"
-            )
-          }
-          className="rounded-xl bg-[#0E1116] p-3 text-white"
+            );
+          }}
+          className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
         >
           <option value="MORNING">
             Morning
@@ -193,15 +218,12 @@ export default function ShiftAssignment() {
             Night
           </option>
         </select>
+        </label>
 
-        <input
-          value={manager}
-          onChange={(e) =>
-            setManager(e.target.value)
-          }
-          placeholder="Manager"
-          className="rounded-xl bg-[#0E1116] p-3 text-white"
-        />
+        <div className="text-sm text-gray-400">
+          <span className="mb-1 block">Opened by</span>
+          <p className="rounded-xl bg-[#0E1116] p-3 text-white">{userName}</p>
+        </div>
 
       </div>
 

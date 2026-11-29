@@ -1,3 +1,4 @@
+import { currencySymbol } from "../../utils/stationConfig";
 interface Props {
   attendant: string;
 
@@ -67,7 +68,7 @@ export default function AttendantCard({
         </h2>
 
         <p className="text-yellow-400 font-semibold mt-2">
-          Expected Sales: GH₵ {money(expected)}
+          Expected Sales: {currencySymbol()} {money(expected)}
         </p>
 
       </div>
@@ -86,7 +87,7 @@ export default function AttendantCard({
             <span>{n.nozzle}</span>
 
             <span className="font-bold">
-              GH₵ {money(n.amount)}
+              {currencySymbol()} {money(n.amount)}
             </span>
           </div>
         ))}
@@ -100,7 +101,7 @@ export default function AttendantCard({
           <span>Cash Taken</span>
 
           <span className="font-bold text-orange-400">
-            GH₵ {money(cashTaken)}
+            {currencySymbol()} {money(cashTaken)}
           </span>
 
         </div>
@@ -155,7 +156,7 @@ export default function AttendantCard({
           </p>
 
           <h2 className="text-2xl font-bold text-green-400">
-            GH₵ {money(submitted)}
+            {currencySymbol()} {money(submitted)}
           </h2>
 
         </div>
@@ -175,7 +176,7 @@ export default function AttendantCard({
                 : "text-yellow-400"
             }`}
           >
-            GH₵ {money(variance)}
+            {currencySymbol()} {money(variance)}
           </h2>
 
         </div>

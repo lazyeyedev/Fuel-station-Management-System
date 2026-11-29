@@ -1,3 +1,4 @@
+import { currencySymbol } from "../utils/stationConfig";
 import { useState } from "react";
 import { useCustomerAccountStore } from "../store/customerAccountStore";
 import ReceivePaymentModal from "../components/customers/ReceivePaymentModal";
@@ -155,7 +156,7 @@ const addCustomerPayment =
           <div>
 
             <label className="mb-2 block text-gray-400">
-              Amount (GH₵)
+              Amount ({currencySymbol()})
             </label>
 
             <input
@@ -212,7 +213,7 @@ const addCustomerPayment =
           </h2>
 
           <h2 className="font-bold text-green-400">
-            Outstanding: GH₵{" "}
+            Outstanding: {currencySymbol()}{" "}
             {money(totalOutstanding())}
           </h2>
 
@@ -297,15 +298,15 @@ const addCustomerPayment =
                     </td>
 
                     <td>
-                      GH₵ {money(account.amount)}
+                      {currencySymbol()} {money(account.amount)}
                     </td>
 
                     <td>
-                      GH₵ {money(account.paid)}
+                      {currencySymbol()} {money(account.paid)}
                     </td>
 
                     <td className="font-bold text-yellow-400">
-                      GH₵ {money(balance)}
+                      {currencySymbol()} {money(balance)}
                     </td>
 
                     <td

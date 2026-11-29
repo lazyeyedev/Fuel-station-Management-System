@@ -1,220 +1,306 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
+import {
+  getShiftReadings,
+  getShifts,
+  saveShiftReadings,
+  type Shift,
+  type ShiftReadings,
+} from "../api";
+import { currentStationId } from "../store/configStore";
+import { useAuthStore } from "../store/authStore";
 import { useDailyStore } from "../store/dailyStore";
-import { useStationStore } from "../store/stationStore";
-import { useShiftStore } from "../store/shiftStore";
-import { useHandoverStore } from "../store/handoverStore";
+import { shiftLabel } from "../utils/dates";
 
 import FuelPriceCard from "../components/daily-entry/FuelPriceCard";
 import PumpReadingTable from "../components/daily-entry/PumpReadingTable";
-import DailyTotals from "../components/daily-entry/DailyTotals";
-import SaveDayButton from "../components/daily-entry/SaveDayButton";
+import DailyTotals, { type FuelTotal } from "../components/daily-entry/DailyTotals";
+import {
+  evaluateRow,
+  inputFromNozzle,
+  isChanged,
+  type ReadingInput,
+} from "../components/daily-entry/types";
+
+const panel = "rounded-2xl border border-white/10 bg-[#171C22] p-6";
+
+function inputsFor(data: ShiftReadings): Record<number, ReadingInput> {
+  return Object.fromEntries(data.nozzles.map((n) => [n.nozzleId, inputFromNozzle(n)]));
+}
 
 export default function DailyEntry() {
-  const setDaily = useDailyStore((s) => s.setDaily);
-  const getNozzleOpening = useHandoverStore(
-  (s) => s.getNozzleOpening
-);
-  const getOpeningReading = useDailyStore((s) => s.getOpeningReading);
-  
+  const role = useAuthStore((s) => s.user?.role);
+  const currentShiftId = useDailyStore((s) => s.shiftId);
+  const applyShiftReadings = useDailyStore((s) => s.applyShiftReadings);
 
-  const canEdit = useShiftStore((s) => s.canEdit());
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
+  const [shifts, setShifts] = useState<Shift[] | null>(null);
+  const [data, setData] = useState<ShiftReadings | null>(null);
+  const [inputs, setInputs] = useState<Record<number, ReadingInput>>({});
 
-  const [shift, setShift] = useState("Morning");
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const [superPrice, setSuperPrice] = useState("");
-  const [dieselPrice, setDieselPrice] = useState("");
-
-  const [nozzles, setNozzles] = useState([
-    { name: "Pump 1 - Super", fuel: "Super" as const, opening: "", closing: "" },
-    { name: "Pump 1 - Diesel", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 2 - Diesel", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Super 1", fuel: "Super" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Super 2", fuel: "Super" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Diesel 1", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Diesel 2", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Diesel 3", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 3 - Diesel 4", fuel: "Diesel" as const, opening: "", closing: "" },
-    { name: "Pump 4 - Super", fuel: "Super" as const, opening: "", closing: "" },
-    { name: "Pump 4 - Diesel", fuel: "Diesel" as const, opening: "", closing: "" },
-  ]);
+  /* ----- which shift ----- */
 
   useEffect(() => {
-  setNozzles((current) =>
-    current.map((n) => {
-      const handoverOpening =
-        getNozzleOpening(n.name);
+    getShifts(currentStationId())
+      .then(setShifts)
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load shifts"));
+  }, []);
 
-      return {
-        ...n,
-        opening: String(
-          handoverOpening ||
-          getOpeningReading(n.name) ||
-          ""
-        ),
-      };
-    })
-  );
-}, [getOpeningReading, getNozzleOpening]);
+  const requested = Number(searchParams.get("shift"));
 
-  function handleSave() {
-    if (!canEdit) {
-      alert("This shift has been closed and can no longer be edited.");
-      return;
-    }
+  const selectedId = useMemo(() => {
+    if (!shifts || shifts.length === 0) return null;
+    if (shifts.some((s) => s.id === requested)) return requested;
+    if (currentShiftId && shifts.some((s) => s.id === currentShiftId)) return currentShiftId;
+    return (shifts.find((s) => s.status === "OPEN") ?? shifts[0]).id;
+  }, [shifts, requested, currentShiftId]);
 
-    if (!superPrice.trim()) {
-      alert("Please enter the Super fuel price.");
-      return;
-    }
+  /* ----- that shift's readings ----- */
 
-    if (!dieselPrice.trim()) {
-      alert("Please enter the Diesel fuel price.");
-      return;
-    }
+  useEffect(() => {
+    if (selectedId === null) return;
 
-    const assignments = useStationStore.getState().assignments;
+    let cancelled = false;
+    setData(null);
+    setSaveError("");
+    setSavedMessage("");
 
-    const unassigned = nozzles.find(
-      (n) =>
-        !assignments.find(
-          (a) => a.nozzle === n.name && a.attendant
-        )
-    );
+    getShiftReadings(selectedId)
+      .then((result) => {
+        if (cancelled) return;
+        setData(result);
+        setInputs(inputsFor(result));
+        if (result.shift.status === "OPEN") applyShiftReadings(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Could not load the readings");
+        }
+      });
 
-    if (unassigned) {
-      alert(`${unassigned.name} has no attendant assigned.`);
-      return;
-    }
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, applyShiftReadings]);
 
-    const missingReading = nozzles.find(
-      (n) => !n.closing.trim()
-    );
+  const isOpen = data?.shift.status === "OPEN";
+  const canEnter = role === "ADMIN" || role === "MANAGER" || role === "SUPERVISOR";
+  const canEdit = isOpen && canEnter;
+  const canOverrideOpening = role === "ADMIN" || role === "MANAGER";
 
-    if (missingReading) {
-      alert(`${missingReading.name} has no closing reading.`);
-      return;
-    }
+  /* ----- totals (as typed, before saving) ----- */
 
-    let superLitres = 0;
-    let dieselLitres = 0;
+  const totals = useMemo<FuelTotal[]>(() => {
+    if (!data) return [];
 
-    const meterReadings = nozzles.map((n) => {
-      const opening = Number(n.opening || 0);
-      const closing = Number(n.closing || 0);
+    const byFuel = new Map<string, FuelTotal>();
 
-      const litres = Math.max(0, closing - opening);
+    data.nozzles.forEach((n) => {
+      const entry = byFuel.get(n.fuelCode) ?? { code: n.fuelCode, name: n.fuelName, litres: 0, amount: 0 };
+      const result = inputs[n.nozzleId] ? evaluateRow(n, inputs[n.nozzleId]) : { state: "empty" as const };
 
-      if (n.fuel === "Super") {
-        superLitres += litres;
-      } else {
-        dieselLitres += litres;
+      if (result.state === "ok") {
+        entry.litres += result.litres;
+        entry.amount += result.amount;
       }
 
-      const price =
-        n.fuel === "Super"
-          ? Number(superPrice)
-          : Number(dieselPrice);
+      byFuel.set(n.fuelCode, entry);
+    });
 
-      const assignment = assignments.find(
-        (a) => a.nozzle === n.name
+    return [...byFuel.values()];
+  }, [data, inputs]);
+
+  const changedCount = data
+    ? data.nozzles.filter((n) => inputs[n.nozzleId] && isChanged(n, inputs[n.nozzleId])).length
+    : 0;
+
+  /* ----- actions ----- */
+
+  function updateInput(nozzleId: number, field: keyof ReadingInput, value: string) {
+    setSavedMessage("");
+    setSaveError("");
+    setInputs((current) => ({ ...current, [nozzleId]: { ...current[nozzleId], [field]: value } }));
+  }
+
+  async function handleSave() {
+    if (!data || selectedId === null) return;
+
+    setSaveError("");
+    setSavedMessage("");
+
+    const changed = data.nozzles.filter((n) => isChanged(n, inputs[n.nozzleId]));
+
+    if (changed.length === 0) {
+      setSaveError("Nothing to save. Enter a closing reading first.");
+      return;
+    }
+
+    for (const n of changed) {
+      const result = evaluateRow(n, inputs[n.nozzleId]);
+
+      if (result.state === "invalid") {
+        setSaveError(`${n.nozzleName}: ${result.message}.`);
+        return;
+      }
+
+      if (n.unitPrice === null) {
+        setSaveError(`There is no price for ${n.fuelName}. Set it in Settings first.`);
+        return;
+      }
+    }
+
+    setSaving(true);
+
+    try {
+      const result = await saveShiftReadings(
+        selectedId,
+        changed.map((n) => {
+          const input = inputs[n.nozzleId];
+          return {
+            nozzleId: n.nozzleId,
+            opening: Number(input.opening),
+            closing: Number(input.closing),
+            testLitres: input.test.trim() ? Number(input.test) : 0,
+          };
+        })
       );
 
-      return {
-        nozzle: n.name,
-        attendant: assignment?.attendant || "",
-        opening,
-        closing,
-        litres,
-        amount: litres * price,
-      };
-    });
+      setData(result);
+      setInputs(inputsFor(result));
+      applyShiftReadings(result);
 
-    const totalLitres = superLitres + dieselLitres;
+      const remaining = result.nozzles.filter((n) => !n.saved).length;
+      setSavedMessage(
+        `Saved ${changed.length} reading${changed.length === 1 ? "" : "s"}.` +
+          (remaining > 0 ? ` ${remaining} nozzle${remaining === 1 ? "" : "s"} still to enter.` : " All nozzles are in.")
+      );
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save the readings");
+    } finally {
+      setSaving(false);
+    }
+  }
 
-    const totalSales = meterReadings.reduce(
-      (sum, r) => sum + r.amount,
-      0
+  /* ----- render ----- */
+
+  if (loadError) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{loadError}</div>;
+  }
+
+  if (shifts === null) {
+    return <p className="py-12 text-center text-gray-400">Loading shifts...</p>;
+  }
+
+  if (shifts.length === 0) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold text-white">Daily Entry</h1>
+        <div className={panel}>
+          <p className="text-gray-300">There are no shifts yet.</p>
+          <p className="mt-1 text-gray-400">
+            Readings are entered for a shift. First assign attendants to nozzles in{" "}
+            <Link to="/shift-assignment" className="text-green-400 hover:underline">Shift Assignment</Link>.
+          </p>
+        </div>
+      </div>
     );
-
-    setDaily({
-      superLitres,
-      dieselLitres,
-      totalLitres,
-      totalSales,
-      meterReadings,
-    });
-
-    alert("Daily Entry Saved Successfully");
   }
 
   return (
     <div className="space-y-6">
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
 
         <div>
-
-          <h1 className="text-3xl font-bold text-white">
-            Daily Entry
-          </h1>
-
-          <p className="text-gray-400">
-            {today}
-          </p>
-
+          <h1 className="text-3xl font-bold text-white">Daily Entry</h1>
+          <p className="text-gray-400">Meter readings for each nozzle at the end of the shift.</p>
         </div>
 
-        <select
-          value={shift}
-          onChange={(e) => setShift(e.target.value)}
-          disabled={!canEdit}
-          className={`rounded-xl border px-4 py-2 ${
-            canEdit
-              ? "border-gray-700 bg-[#171C22] text-white"
-              : "cursor-not-allowed border-gray-800 bg-gray-700 text-gray-400"
-          }`}
-        >
-          <option>Morning</option>
-          <option>Afternoon</option>
-          <option>Night</option>
-        </select>
+        <label className="text-sm text-gray-400">
+          <span className="mb-1 block">Shift</span>
+          <select
+            value={selectedId ?? ""}
+            onChange={(e) => setSearchParams({ shift: e.target.value })}
+            className="rounded-xl border border-gray-700 bg-[#171C22] px-4 py-2 text-white"
+          >
+            {shifts.map((s) => (
+              <option key={s.id} value={s.id}>
+                {shiftLabel({ shiftDate: s.shift_date, shiftType: s.shift_type, status: s.status })}
+              </option>
+            ))}
+          </select>
+        </label>
 
       </div>
 
-      <FuelPriceCard
-        superPrice={superPrice}
-        dieselPrice={dieselPrice}
-        setSuperPrice={setSuperPrice}
-        setDieselPrice={setDieselPrice}
-        canEdit={canEdit}
-      />
+      {!data ? (
+        <p className="py-12 text-center text-gray-400">Loading readings...</p>
+      ) : (
+        <>
+          {!isOpen && (
+            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+              This shift is closed. Its readings are shown for reference and can no longer be changed.
+            </p>
+          )}
 
-      <PumpReadingTable
-        nozzles={nozzles}
-        setNozzles={setNozzles}
-        superPrice={superPrice}
-        dieselPrice={dieselPrice}
-        canEdit={canEdit}
-      />
+          {isOpen && !canEnter && (
+            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+              You can view these readings. A supervisor or manager enters them.
+            </p>
+          )}
 
-      <DailyTotals
-        nozzles={nozzles}
-        superPrice={superPrice}
-        dieselPrice={dieselPrice}
-      />
+          {data.unassignedNozzles > 0 && (
+            <p className="text-sm text-yellow-400">
+              {data.unassignedNozzles} nozzle{data.unassignedNozzles === 1 ? " is" : "s are"} not
+              part of this shift, so {data.unassignedNozzles === 1 ? "it is" : "they are"} not listed.
+            </p>
+          )}
 
-      <SaveDayButton
-        onSave={handleSave}
-        canEdit={canEdit}
-      />
+          <FuelPriceCard nozzles={data.nozzles} />
+
+          <PumpReadingTable
+            nozzles={data.nozzles}
+            inputs={inputs}
+            onChange={updateInput}
+            canEdit={canEdit}
+            canOverrideOpening={canOverrideOpening}
+          />
+
+          <DailyTotals totals={totals} />
+
+          {canEdit && (
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+              {saveError && (
+                <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>
+              )}
+              {savedMessage && !saveError && (
+                <p role="status" className="mr-auto text-sm text-green-400">{savedMessage}</p>
+              )}
+              {!saveError && !savedMessage && changedCount > 0 && (
+                <p className="mr-auto text-sm text-yellow-400">
+                  {changedCount} reading{changedCount === 1 ? "" : "s"} not saved yet
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save readings"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
     </div>
   );
