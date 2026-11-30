@@ -5,6 +5,7 @@ import { getReconciliation, saveShiftPayments, type Reconciliation } from "../ap
 import { useAuthStore } from "../store/authStore";
 import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
 import AttendantCard, { type MoneyInput } from "../components/payments/AttendantCard";
+import CreditSalesPanel from "../components/payments/CreditSalesPanel";
 import PaymentTotals from "../components/payments/PaymentTotals";
 
 const MONEY_ROLES = ["ADMIN", "MANAGER", "SUPERVISOR", "ACCOUNTANT"];
@@ -59,6 +60,27 @@ export default function PaymentSummary() {
   }, [selectedId]);
 
   const canEdit = rec?.shift.status === "OPEN" && MONEY_ROLES.includes(role);
+  const isManager = role === "ADMIN" || role === "MANAGER";
+
+  // A credit sale was added or removed: refresh each attendant's credit
+  // without throwing away amounts typed but not yet saved
+  async function refreshCredit() {
+    if (selectedId === null) return;
+    try {
+      const r = await getReconciliation(selectedId);
+      setRec(r);
+      setInputs((current) =>
+        Object.fromEntries(
+          r.attendants.map((a) => [
+            a.attendantId,
+            { ...(current[a.attendantId] ?? inputsFor(r)[a.attendantId]), credit: asText(a.payments.credit) },
+          ])
+        )
+      );
+    } catch {
+      // The next save will show any problem
+    }
+  }
 
   const totals = useMemo(() => {
     const t = { expected: 0, cash: 0, momo: 0, card: 0, coupon: 0, credit: 0, paidOut: 0 };
@@ -160,6 +182,16 @@ export default function PaymentSummary() {
               </Link>
             </p>
           )}
+
+          <CreditSalesPanel
+            key={rec.shift.id}
+            shiftId={rec.shift.id}
+            attendants={rec.attendants}
+            canEdit={canEdit}
+            canApproveOverLimit={isManager}
+            canDelete={rec.shift.status === "OPEN" && isManager}
+            onChanged={refreshCredit}
+          />
 
           <div className="space-y-6">
             {rec.attendants.map((a) => (

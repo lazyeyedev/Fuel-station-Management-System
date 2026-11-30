@@ -29,6 +29,11 @@ import {
   tankLevels,
   updateShiftTanks,
 } from "../controllers/tankController";
+import {
+  createCreditSale,
+  deleteCreditSale,
+  listCreditSales,
+} from "../controllers/customerController";
 import { requireRole } from "../middleware/requireRole";
 
 const router = Router();
@@ -78,6 +83,11 @@ router.put("/:id/tanks", recordsStock, updateShiftTanks);
 router.get("/:id/deliveries", listDeliveries);
 router.post("/:id/deliveries", recordsStock, createDelivery);
 router.delete("/:id/deliveries/:deliveryId", runsStation, deleteDelivery);
+
+// Credit sales to account customers
+router.get("/:id/credit-sales", listCreditSales);
+router.post("/:id/credit-sales", handlesMoney, createCreditSale);
+router.delete("/:id/credit-sales/:saleId", runsStation, deleteCreditSale);
 
 router.get("/:id", showShift);
 

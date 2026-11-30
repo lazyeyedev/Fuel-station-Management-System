@@ -85,15 +85,15 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-bg">
+    <div className="app-shell flex min-h-screen bg-bg">
 
       <Sidebar />
 
-      <div className="flex flex-1 flex-col">
+      <div className="app-column flex flex-1 flex-col">
 
         <Navbar />
 
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="app-main flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>
 

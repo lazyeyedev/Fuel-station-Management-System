@@ -7,6 +7,8 @@ import shiftRoutes from "./routes/shiftRoutes";
 import attendantRoutes from "./routes/attendantRoutes";
 import authRoutes from "./routes/authRoutes";
 import configRoutes from "./routes/configRoutes";
+import customerRoutes from "./routes/customerRoutes";
+import reportRoutes from "./routes/reportRoutes";
 import { requireAuth } from "./middleware/requireAuth";
 import { runMigrations } from "./db/migrationRunner";
 
@@ -44,6 +46,8 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 
 app.use("/api/config", requireAuth, configRoutes);
+app.use("/api/customers", requireAuth, customerRoutes);
+app.use("/api/reports", requireAuth, reportRoutes);
 app.use("/api/shifts", requireAuth, shiftRoutes);
 app.use("/api/attendants", requireAuth, attendantRoutes);
 

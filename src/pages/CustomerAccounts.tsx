@@ -1,389 +1,493 @@
-import { currencySymbol } from "../utils/stationConfig";
-import { useState } from "react";
-import { useCustomerAccountStore } from "../store/customerAccountStore";
-import ReceivePaymentModal from "../components/customers/ReceivePaymentModal";
-import type { CustomerAccount } from "../store/customerAccountStore";
-import { useCustomerPaymentStore } from "../store/customerPaymentStore";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 
-export default function CustomerAccounts() {
-  const accounts = useCustomerAccountStore((s) => s.accounts);
-  const addAccount = useCustomerAccountStore((s) => s.addAccount);
-  const totalOutstanding = useCustomerAccountStore(
-  (s) => s.totalOutstanding
-);
+import {
+  createCustomer,
+  deleteCustomerPayment,
+  getCustomerStatement,
+  getCustomers,
+  getShifts,
+  receiveCustomerPayment,
+  updateCustomer,
+  type Customer,
+  type CustomerInput,
+  type CustomerPaymentMethod,
+  type CustomerStatement,
+  type Shift,
+} from "../api";
+import { currentStationId } from "../store/configStore";
+import { useAuthStore } from "../store/authStore";
+import { currencySymbol, formatMoney } from "../utils/stationConfig";
+import { shiftLabel } from "../utils/dates";
 
-const receivePayment = useCustomerAccountStore(
-  (s) => s.receivePayment
-);
+const panel = "rounded-2xl bg-[#171C22] p-6";
+const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
 
-const addCustomerPayment =
-  useCustomerPaymentStore(
-    (s) => s.addPayment
-  );
+const METHODS: [CustomerPaymentMethod, string][] = [
+  ["CASH", "Cash"],
+  ["MOMO", "Mobile money"],
+  ["CARD", "Card"],
+  ["BANK_TRANSFER", "Bank transfer"],
+];
 
-  const [customer, setCustomer] = useState("");
-  const [phone, setPhone] = useState("");
-  const [fuel, setFuel] = useState<"Super" | "Diesel">("Diesel");
-  const [litres, setLitres] = useState("");
-  const [amount, setAmount] = useState("");
-  const [approvedBy, setApprovedBy] = useState("Manager");
-  const [selectedAccount, setSelectedAccount] =
-  useState<CustomerAccount | null>(null);
+const emptyForm = { name: "", code: "", phone: "", limit: "", active: true };
 
-  function saveCreditSale() {
-    if (!litres || !amount) {
-      alert("Please enter litres and amount.");
-      return;
+/* =========================
+   ADD / EDIT A CUSTOMER
+========================= */
+
+function CustomerForm({
+  initial,
+  submitLabel,
+  onSubmit,
+  onCancel,
+  showActive,
+}: {
+  initial: typeof emptyForm;
+  submitLabel: string;
+  onSubmit: (input: CustomerInput) => Promise<void>;
+  onCancel: () => void;
+  showActive: boolean;
+}) {
+  const [form, setForm] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit() {
+    setError("");
+    if (!form.name.trim()) return setError("Enter the customer's name.");
+    if (!(Number(form.limit) > 0)) return setError("Enter a credit limit above zero.");
+
+    setBusy(true);
+    try {
+      await onSubmit({
+        name: form.name.trim(),
+        code: form.code.trim(),
+        phone: form.phone.trim(),
+        creditLimit: Number(form.limit),
+        active: form.active,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setBusy(false);
     }
-
-    addAccount({
-      customer:
-        customer.trim() || "Walk-in Credit Customer",
-      phone,
-      fuel,
-      litres: Number(litres),
-      amount: Number(amount),
-      approvedBy,
-    });
-
-    setCustomer("");
-    setPhone("");
-    setFuel("Diesel");
-    setLitres("");
-    setAmount("");
-    setApprovedBy("Manager");
-
-    alert("Credit sale saved successfully.");
   }
 
-  const money = (value: number) =>
-    value.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="text-sm text-gray-400">
+          Name
+          <input aria-label="Customer name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+        </label>
+        <label className="text-sm text-gray-400">
+          Code (optional)
+          <input aria-label="Customer code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="e.g. TRN" className={`${field} mt-1`} disabled={busy} />
+        </label>
+        <label className="text-sm text-gray-400">
+          Phone (optional)
+          <input aria-label="Customer phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+        </label>
+        <label className="text-sm text-gray-400">
+          Credit limit ({currencySymbol()})
+          <input aria-label="Credit limit" type="number" min="0" value={form.limit} onChange={(e) => setForm({ ...form, limit: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+        </label>
+      </div>
+
+      {showActive && (
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} disabled={busy} />
+          Can buy on credit (untick to stop new credit sales)
+        </label>
+      )}
+
+      <div className="flex items-center justify-end gap-3">
+        {error && <p role="alert" className="mr-auto text-sm text-red-300">{error}</p>}
+        <button type="button" onClick={onCancel} disabled={busy} className="rounded-xl border border-gray-600 px-5 py-2.5 text-gray-300">
+          Cancel
+        </button>
+        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-green-600 px-6 py-2.5 font-semibold text-white hover:bg-green-500 disabled:opacity-50">
+          {busy ? "Saving..." : submitLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* =========================
+   PAGE
+========================= */
+
+export default function CustomerAccounts() {
+  const role = useAuthStore((s) => s.user?.role ?? "");
+  const managesAccounts = role === "ADMIN" || role === "MANAGER" || role === "ACCOUNTANT";
+  const takesMoney = managesAccounts || role === "SUPERVISOR";
+  const canDeletePayments = role === "ADMIN" || role === "MANAGER";
+
+  const [customers, setCustomers] = useState<Customer[] | null>(null);
+  const [openShifts, setOpenShifts] = useState<Shift[]>([]);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [statement, setStatement] = useState<CustomerStatement | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<CustomerPaymentMethod>("CASH");
+  const [payRef, setPayRef] = useState("");
+  const [payShift, setPayShift] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [payDone, setPayDone] = useState("");
+
+  const loadCustomers = useCallback(() => {
+    getCustomers(currentStationId())
+      .then(setCustomers)
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load customers"));
+  }, []);
+
+  useEffect(() => {
+    loadCustomers();
+    getShifts(currentStationId())
+      .then((s) => {
+        const open = s.filter((x) => x.status === "OPEN");
+        setOpenShifts(open);
+        if (open[0]) setPayShift(String(open[0].id));
+      })
+      .catch(() => {});
+  }, [loadCustomers]);
+
+  useEffect(() => {
+    if (selectedId === null) return setStatement(null);
+
+    let cancelled = false;
+    setStatement(null);
+    setEditing(false);
+    setPayError("");
+    setPayDone("");
+
+    getCustomerStatement(selectedId)
+      .then((s) => !cancelled && setStatement(s))
+      .catch((err) => !cancelled && setError(err instanceof Error ? err.message : "Could not load the statement"));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (customers ?? []).filter(
+      (c) => !term || c.name.toLowerCase().includes(term) || c.code.toLowerCase().includes(term) || c.phone.includes(term)
+    );
+  }, [customers, search]);
+
+  const totalOwed = (customers ?? []).reduce((sum, c) => sum + Math.max(c.balance, 0), 0);
+  const overLimit = (customers ?? []).filter((c) => c.overLimit).length;
+
+  function afterChange(s: CustomerStatement) {
+    setStatement(s);
+    setSelectedId(s.customer.id);
+    loadCustomers();
+  }
+
+  async function receivePayment() {
+    if (!statement) return;
+    setPayError("");
+    setPayDone("");
+
+    const amount = Number(payAmount);
+    if (!(amount > 0)) return setPayError("Enter the amount paid.");
+    if (payMethod === "CASH" && !payShift) {
+      return setPayError("Cash goes into a shift's cash box, and no shift is open. Open a shift first.");
+    }
+
+    setBusy(true);
+    try {
+      afterChange(
+        await receiveCustomerPayment(statement.customer.id, {
+          amount,
+          method: payMethod,
+          reference: payRef.trim(),
+          shiftId: payShift ? Number(payShift) : null,
+        })
+      );
+      setPayAmount("");
+      setPayRef("");
+      setPayDone(`Payment of ${formatMoney(amount)} recorded.`);
+    } catch (err) {
+      setPayError(err instanceof Error ? err.message : "Could not record the payment");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removePayment(paymentId: number) {
+    if (!statement || !window.confirm("Remove this payment? The customer will owe it again.")) return;
+    setBusy(true);
+    setPayError("");
+    try {
+      afterChange(await deleteCustomerPayment(statement.customer.id, paymentId));
+    } catch (err) {
+      setPayError(err instanceof Error ? err.message : "Could not remove the payment");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) {
+    return <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</div>;
+  }
+
+  const c = statement?.customer;
 
   return (
     <div className="space-y-6">
 
-      <div>
-
-        <h1 className="text-3xl font-bold text-white">
-          Customer Accounts
-        </h1>
-
-        <p className="text-gray-400">
-          Record customers who buy fuel on credit.
-        </p>
-
-      </div>
-
-      <div className="rounded-2xl bg-[#171C22] p-6">
-
-        <div className="grid grid-cols-2 gap-6">
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Customer Name (Optional)
-            </label>
-
-            <input
-              value={customer}
-              onChange={(e) =>
-                setCustomer(e.target.value)
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-
-          </div>
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Phone Number (Optional)
-            </label>
-
-            <input
-              value={phone}
-              onChange={(e) =>
-                setPhone(e.target.value)
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-
-          </div>
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Fuel Type
-            </label>
-
-            <select
-              value={fuel}
-              onChange={(e) =>
-                setFuel(
-                  e.target.value as
-                    | "Super"
-                    | "Diesel"
-                )
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            >
-              <option>Super</option>
-              <option>Diesel</option>
-            </select>
-
-          </div>
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Litres
-            </label>
-
-            <input
-              type="number"
-              value={litres}
-              onChange={(e) =>
-                setLitres(e.target.value)
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-
-          </div>
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Amount ({currencySymbol()})
-            </label>
-
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) =>
-                setAmount(e.target.value)
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            />
-
-          </div>
-
-          <div>
-
-            <label className="mb-2 block text-gray-400">
-              Approved By
-            </label>
-
-            <select
-              value={approvedBy}
-              onChange={(e) =>
-                setApprovedBy(e.target.value)
-              }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
-            >
-              <option>Manager</option>
-              <option>Assistant Manager</option>
-            </select>
-
-          </div>
-
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">Customer Accounts</h1>
+          <p className="text-gray-400">Customers who buy fuel on credit and pay later.</p>
         </div>
-
-      </div>
-
-      <div className="flex justify-end">
-
-        <button
-          onClick={saveCreditSale}
-          className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500"
-        >
-          Save Credit Sale
-        </button>
-
-      </div>
-
-      <div className="rounded-2xl bg-[#171C22] p-6">
-
-        <div className="mb-5 flex items-center justify-between">
-
-          <h2 className="text-xl font-bold text-white">
-            Customer Accounts
-          </h2>
-
-          <h2 className="font-bold text-green-400">
-            Outstanding: {currencySymbol()}{" "}
-            {money(totalOutstanding())}
-          </h2>
-
-        </div>
-
-        {accounts.length === 0 ? (
-
-          <p className="text-gray-400">
-            No customer accounts yet.
-          </p>
-
-        ) : (
-
-          <table className="w-full">
-
-            <thead>
-
-              <tr className="border-b border-gray-700 text-gray-400">
-
-                <th className="py-3 text-left">
-                  Date
-                </th>
-
-                <th className="text-left">
-                  Customer
-                </th>
-
-                <th>Fuel</th>
-
-                <th>Litres</th>
-
-                <th>Amount</th>
-
-                <th>Paid</th>
-
-                <th>Balance</th>
-
-                <th>Status</th>
-
-                 <th>Action</th>
-
-              </tr>
-
-            </thead>
-
-            <tbody>
-
-              {accounts.map((account) => {
-
-                const balance =
-                  account.amount -
-                  account.paid;
-
-                const status =
-                  balance === 0
-                    ? "Paid"
-                    : account.paid > 0
-                    ? "Partial"
-                    : "Outstanding";
-
-                return (
-
-                  <tr
-                    key={account.id}
-                    className="border-b border-gray-800"
-                  >
-
-                    <td className="py-3">
-                      {account.date}
-                    </td>
-
-                    <td>
-                      {account.customer}
-                    </td>
-
-                    <td>
-                      {account.fuel}
-                    </td>
-
-                    <td>
-                      {account.litres}
-                    </td>
-
-                    <td>
-                      {currencySymbol()} {money(account.amount)}
-                    </td>
-
-                    <td>
-                      {currencySymbol()} {money(account.paid)}
-                    </td>
-
-                    <td className="font-bold text-yellow-400">
-                      {currencySymbol()} {money(balance)}
-                    </td>
-
-                    <td
-  className={`font-bold ${
-    status === "Paid"
-      ? "text-green-400"
-      : status === "Partial"
-      ? "text-yellow-400"
-      : "text-red-500"
-  }`}
->
-  {status}
-</td>
-
-<td>
-
-  {balance > 0 && (
-
-    <button
-      onClick={() => setSelectedAccount(account)}
-      className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-500"
-    >
-      Receive Payment
-    </button>
-
-  )}
-
-</td>
-
-                  </tr>
-
-                );
-
-              })}
-
-            </tbody>
-
-          </table>
-
+        {managesAccounts && !adding && (
+          <button
+            type="button"
+            onClick={() => { setAdding(true); setSelectedId(null); }}
+            className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-500"
+          >
+            <Plus size={18} /> Add customer
+          </button>
         )}
-
       </div>
 
-      {selectedAccount && (
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className={panel}>
+          <p className="text-sm text-gray-400">Owed to the station</p>
+          <p className="mt-1 text-2xl font-bold text-yellow-400">{formatMoney(totalOwed)}</p>
+        </div>
+        <div className={panel}>
+          <p className="text-sm text-gray-400">Over their credit limit</p>
+          <p className={`mt-1 text-2xl font-bold ${overLimit ? "text-red-400" : "text-green-400"}`}>{overLimit}</p>
+        </div>
+        <div className={panel}>
+          <p className="text-sm text-gray-400">Active customers</p>
+          <p className="mt-1 text-2xl font-bold text-white">{(customers ?? []).filter((x) => x.active).length}</p>
+        </div>
+      </div>
 
-  <ReceivePaymentModal
-    customer={selectedAccount.customer}
-    outstanding={
-      selectedAccount.amount -
-      selectedAccount.paid
-    }
-    onClose={() =>
-      setSelectedAccount(null)
-    }
-   onReceive={(amount, method) => {
+      {adding && (
+        <div className={panel}>
+          <h2 className="mb-4 text-xl font-bold text-white">New customer</h2>
+          <CustomerForm
+            initial={emptyForm}
+            submitLabel="Add customer"
+            showActive={false}
+            onCancel={() => setAdding(false)}
+            onSubmit={async (input) => {
+              afterChange(await createCustomer(currentStationId(), input));
+              setAdding(false);
+            }}
+          />
+        </div>
+      )}
 
-  receivePayment(
-    selectedAccount.id,
-    amount
-  );
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
 
-  addCustomerPayment({
-    customer: selectedAccount.customer,
-    amount,
-    method,
-    receivedBy: "Manager",
-  });
+        <div className={`${panel} space-y-4`}>
+          <input
+            aria-label="Search customers"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name, code or phone"
+            className={field}
+          />
 
-  setSelectedAccount(null);
+          {customers === null ? (
+            <p className="text-gray-400">Loading...</p>
+          ) : visible.length === 0 ? (
+            <p className="text-gray-400">{customers.length === 0 ? "No customers yet." : "No customer matches."}</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-700 text-left text-gray-400">
+                  <th className="py-2">Customer</th>
+                  <th className="text-right">Limit</th>
+                  <th className="text-right">Owes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((x) => (
+                  <tr
+                    key={x.id}
+                    onClick={() => { setAdding(false); setSelectedId(x.id); }}
+                    className={`cursor-pointer border-b border-gray-800 hover:bg-white/5 ${selectedId === x.id ? "bg-white/5" : ""}`}
+                  >
+                    <td className="py-3">
+                      <button type="button" className="text-left text-white hover:underline">
+                        {x.name}
+                      </button>
+                      <p className="text-xs text-gray-500">
+                        {[x.code, x.phone].filter(Boolean).join(" · ")}
+                        {!x.active && <span className="text-gray-400"> · switched off</span>}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap pl-3 text-right text-gray-300">{formatMoney(x.creditLimit)}</td>
+                    <td className={`whitespace-nowrap pl-3 text-right font-bold ${x.overLimit ? "text-red-400" : x.balance > 0 ? "text-yellow-400" : "text-green-400"}`}>
+                      {formatMoney(x.balance)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
 
-  alert("Payment received successfully.");
+        <div className="space-y-6">
+          {selectedId === null ? (
+            <p className={`${panel} text-gray-400`}>Choose a customer to see their statement and record payments.</p>
+          ) : !statement || !c ? (
+            <p className={`${panel} text-gray-400`}>Loading...</p>
+          ) : (
+            <>
+              <div className={panel}>
+                {editing ? (
+                  <>
+                    <h2 className="mb-4 text-xl font-bold text-white">Edit {c.name}</h2>
+                    <CustomerForm
+                      initial={{ name: c.name, code: c.code, phone: c.phone, limit: String(c.creditLimit), active: c.active }}
+                      submitLabel="Save"
+                      showActive
+                      onCancel={() => setEditing(false)}
+                      onSubmit={async (input) => {
+                        afterChange(await updateCustomer(c.id, input));
+                        setEditing(false);
+                      }}
+                    />
+                  </>
+                ) : (
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">{c.name}</h2>
+                      <p className="text-sm text-gray-400">
+                        {[c.code, c.phone].filter(Boolean).join(" · ") || "No code or phone"}
+                        {!c.active && " · switched off"}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-gray-400">Owes</p>
+                      <p className={`text-2xl font-bold ${c.overLimit ? "text-red-400" : "text-yellow-400"}`}>{formatMoney(c.balance)}</p>
+                      <p className="text-sm text-gray-400">
+                        Limit {formatMoney(c.creditLimit)} ·{" "}
+                        {c.available >= 0 ? `${formatMoney(c.available)} available` : `${formatMoney(-c.available)} over`}
+                      </p>
+                    </div>
+                    {managesAccounts && (
+                      <button type="button" onClick={() => setEditing(true)} className="rounded-xl border border-gray-600 px-4 py-2 text-sm text-gray-300 hover:text-white">
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
-}}
-  />
+              {takesMoney && c.balance > 0 && (
+                <div className={`${panel} space-y-4`}>
+                  <h2 className="text-xl font-bold text-white">Receive a payment</h2>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <label className="text-sm text-gray-400">
+                      Amount ({currencySymbol()})
+                      <input aria-label="Payment amount" type="number" min="0" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder={String(c.balance)} className={`${field} mt-1`} disabled={busy} />
+                    </label>
+                    <label className="text-sm text-gray-400">
+                      Paid by
+                      <select aria-label="Payment method" value={payMethod} onChange={(e) => setPayMethod(e.target.value as CustomerPaymentMethod)} className={`${field} mt-1`} disabled={busy}>
+                        {METHODS.map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-sm text-gray-400">
+                      Reference (optional)
+                      <input aria-label="Payment reference" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="receipt, MoMo or transfer ID" className={`${field} mt-1`} disabled={busy} />
+                    </label>
+                    <label className="text-sm text-gray-400">
+                      Shift
+                      <select aria-label="Payment shift" value={payShift} onChange={(e) => setPayShift(e.target.value)} className={`${field} mt-1`} disabled={busy}>
+                        {payMethod !== "CASH" && <option value="">Not tied to a shift</option>}
+                        {openShifts.map((s) => (
+                          <option key={s.id} value={String(s.id)}>
+                            {shiftLabel({ shiftDate: s.shift_date, shiftType: s.shift_type, status: s.status })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  {payMethod === "CASH" && (
+                    <p className="text-xs text-gray-500">Cash is added to that shift's cash box at closing.</p>
+                  )}
+                  <div className="flex items-center justify-end gap-3">
+                    {payError && <p role="alert" className="mr-auto text-sm text-red-300">{payError}</p>}
+                    {payDone && !payError && <p role="status" className="mr-auto text-sm text-green-400">{payDone}</p>}
+                    <button type="button" onClick={receivePayment} disabled={busy} className="rounded-xl bg-green-600 px-6 py-2.5 font-semibold text-white hover:bg-green-500 disabled:opacity-50">
+                      Record payment
+                    </button>
+                  </div>
+                </div>
+              )}
 
-)}
+              {payDone && c.balance <= 0 && (
+                <p role="status" className="text-sm text-green-400">{payDone} The account is fully paid.</p>
+              )}
 
+              <div className={panel}>
+                <h2 className="mb-4 text-xl font-bold text-white">Statement</h2>
+                {statement.entries.length === 0 ? (
+                  <p className="text-gray-400">No credit sales or payments yet.</p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-700 text-left text-gray-400">
+                        <th className="py-2">Date</th>
+                        <th>Details</th>
+                        <th className="text-right">Charged</th>
+                        <th className="text-right">Paid</th>
+                        <th className="text-right">Balance</th>
+                        {canDeletePayments && <th></th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {statement.entries.map((e) => (
+                        <tr key={`${e.kind}-${e.id}`} className="border-b border-gray-800 align-top text-gray-200">
+                          <td className="whitespace-nowrap py-2 pr-3">
+                            {new Date(e.at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                          </td>
+                          <td className="pr-3">{e.description}</td>
+                          <td className="whitespace-nowrap pl-3 text-right">{e.charge ? formatMoney(e.charge) : ""}</td>
+                          <td className="whitespace-nowrap pl-3 text-right text-green-400">{e.payment ? formatMoney(e.payment) : ""}</td>
+                          <td className="whitespace-nowrap pl-3 text-right font-semibold">{formatMoney(e.balance)}</td>
+                          {canDeletePayments && (
+                            <td className="text-right">
+                              {e.kind === "PAYMENT" && e.editable && (
+                                <button type="button" aria-label="Remove payment" onClick={() => removePayment(e.id)} disabled={busy} className="p-1 text-gray-400 hover:text-red-400">
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+      </div>
     </div>
   );
 }

@@ -73,7 +73,8 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
 
   const [payments] = await db.query<RowDataPacket[]>(
     `SELECT attendant_id, payment_method, SUM(amount) AS amount
-       FROM payments WHERE shift_id = ? AND attendant_id IS NOT NULL
+       FROM payments
+      WHERE shift_id = ? AND attendant_id IS NOT NULL AND payment_method <> 'CREDIT'
       GROUP BY attendant_id, payment_method`,
     [shiftId]
   );
@@ -88,6 +89,20 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
        LEFT JOIN users u ON u.id = e.approved_by
       WHERE e.shift_id = ?
       ORDER BY e.id`,
+    [shiftId]
+  );
+
+  const [credit] = await db.query<RowDataPacket[]>(
+    `SELECT attendant_id, SUM(amount) AS amount
+       FROM credit_sales WHERE shift_id = ? AND attendant_id IS NOT NULL
+      GROUP BY attendant_id`,
+    [shiftId]
+  );
+
+  const [customerPaid] = await db.query<RowDataPacket[]>(
+    `SELECT payment_method, SUM(amount) AS amount
+       FROM customer_payments WHERE shift_id = ?
+      GROUP BY payment_method`,
     [shiftId]
   );
 
@@ -126,6 +141,9 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
       .forEach((r) => {
         paid[r.payment_method as PaymentMethod] = cents(Number(r.amount));
       });
+
+    // Credit is what was recorded as credit sales for this attendant, not typed in
+    paid.CREDIT = cents(Number(credit.find((r) => r.attendant_id === id)?.amount ?? 0));
 
     const attendantExpenses = cents(
       expenses
@@ -172,6 +190,11 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
 
   const cash = sum((a) => a.payments.cash);
 
+  const customerCash = cents(Number(customerPaid.find((r) => r.payment_method === "CASH")?.amount ?? 0));
+  const customerOther = cents(
+    customerPaid.filter((r) => r.payment_method !== "CASH").reduce((t, r) => t + Number(r.amount), 0)
+  );
+
   const totals = {
     expected: sum((a) => a.expected),
     cash,
@@ -183,8 +206,12 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
     officeExpenses,
     accounted: sum((a) => a.accounted),
     variance: sum((a) => a.variance),
-    // What should be in the cash box: cash handed in, less what the office paid out of it
-    expectedCash: cents(cash - officeExpenses),
+    // Customers paying off their accounts during the shift
+    customerCash,
+    customerOther,
+    // What should be in the cash box: cash from attendants and account customers,
+    // less what the office paid out of it
+    expectedCash: cents(cash + customerCash - officeExpenses),
   };
 
   const c = closings[0];
@@ -220,7 +247,7 @@ export async function getReconciliation(shiftId: number, db: Db = pool) {
           closedBy: (c.closed_by_name as string | null) ?? null,
           expectedSales: Number(c.expected_sales),
           variance: Number(c.variance),
-          expectedCash: cents(Number(c.cash_submitted) - Number(c.office_expenses)),
+          expectedCash: cents(Number(c.cash_submitted) + Number(c.customer_cash) - Number(c.office_expenses)),
           cashCounted: Number(c.actual_cash),
           cashDifference: Number(c.cash_difference),
           notes: (c.notes as string | null) ?? "",
@@ -285,7 +312,6 @@ export async function savePayments(shiftId: number, list: AttendantPayments[], u
         ["MOMO", p.momo],
         ["CARD", p.card],
         ["COUPON", p.coupon],
-        ["CREDIT", p.credit],
       ];
 
       // A zero cash row is kept so "entered as zero" differs from "not entered"
@@ -408,14 +434,15 @@ export async function closeShift(
 
     await conn.query(
       `INSERT INTO shift_closings
-         (shift_id, expected_sales, cash_submitted, actual_cash, total_momo, total_card,
+         (shift_id, expected_sales, cash_submitted, customer_cash, actual_cash, total_momo, total_card,
           total_coupon, total_credit, total_expenses, attendant_expenses, office_expenses,
           variance, cash_difference, closed_by, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         shiftId,
         t.expected,
         t.cash,
+        t.customerCash,
         cents(input.cashCounted),
         t.momo,
         t.card,

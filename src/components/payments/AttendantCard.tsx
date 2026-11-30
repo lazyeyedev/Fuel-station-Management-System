@@ -66,13 +66,18 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
               aria-label={`${attendant.name} ${label}`}
               value={values[key]}
               placeholder="0"
-              disabled={disabled}
+              disabled={disabled || key === "credit"}
+              title={key === "credit" ? "Comes from the credit sales recorded for this shift" : undefined}
               onChange={(e) => onChange(key, e.target.value)}
               className="mt-2 w-full rounded-lg bg-[#0E1116] p-2 text-center text-white disabled:cursor-not-allowed disabled:text-gray-400"
             />
           </label>
         ))}
       </div>
+
+      <p className="-mt-3 text-xs text-gray-500">
+        Credit is filled in from the credit sales recorded for this shift.
+      </p>
 
       <div className="flex justify-between border-t border-gray-700 pt-4">
         <div>

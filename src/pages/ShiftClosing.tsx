@@ -218,7 +218,7 @@ export default function ShiftClosing() {
           <Row label="Mobile money" value={t.momo} />
           <Row label="Card" value={t.card} />
           <Row label="Coupons" value={t.coupon} />
-          <Row label="Credit sales" value={t.credit} />
+          <Row label="Credit sales to account customers" value={t.credit} />
           <Row label="Paid out by attendants" value={t.attendantExpenses} />
           <hr className="border-gray-700" />
           <Row label="Attendants short (-) or over (+)" value={t.variance} large colored />
@@ -226,7 +226,8 @@ export default function ShiftClosing() {
 
         <div className={`${panel} space-y-4`}>
           <h2 className="text-xl font-bold text-white">Cash box</h2>
-          <Row label="Cash handed in" value={t.cash} />
+          <Row label="Cash handed in by attendants" value={t.cash} />
+          <Row label="Account customers paid in cash" value={t.customerCash} />
           <Row label="Less office expenses" value={-t.officeExpenses} />
           <hr className="border-gray-700" />
           <Row label="Cash that should be in the box" value={t.expectedCash} large />

@@ -14,3 +14,81 @@ body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
 }
+/* =========================
+   PRINTING (reports → Print / Save as PDF)
+   Only the report is printed, black on white, without the sidebar or top bar.
+========================= */
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  html,
+  body,
+  #root,
+  .app-shell,
+  .app-column,
+  .app-main {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .print-area,
+  .print-area * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .print-area section {
+    border: 1px solid #bbb !important;
+    border-radius: 0 !important;
+    padding: 8px !important;
+    margin-bottom: 10px;
+    break-inside: auto;
+  }
+
+  .print-area h2 {
+    break-after: avoid;
+  }
+
+  .print-area table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+
+  .print-area th,
+  .print-area td {
+    border-bottom: 1px solid #ccc !important;
+    padding: 2px 4px !important;
+  }
+
+  .print-area thead {
+    display: table-header-group;
+  }
+
+  .print-area tr {
+    break-inside: avoid;
+  }
+}

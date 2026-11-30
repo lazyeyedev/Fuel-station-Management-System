@@ -567,7 +567,10 @@ export interface Reconciliation {
     officeExpenses: number;
     accounted: number;
     variance: number;
-    /** Cash that should be in the box: cash handed in less office expenses */
+    /** Account customers paying off their balance during the shift */
+    customerCash: number;
+    customerOther: number;
+    /** Cash that should be in the box: attendant cash + customer cash, less office expenses */
     expectedCash: number;
   };
   expenses: ShiftExpense[];
@@ -773,4 +776,179 @@ export interface TankLevel {
 
 export async function getTankLevels(stationId: number): Promise<TankLevel[]> {
   return (await request<{ success: boolean; data: TankLevel[] }>(`/shifts/tank-levels?stationId=${stationId}`)).data;
+}
+
+/* =========================
+   CREDIT CUSTOMERS
+========================= */
+
+export interface Customer {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  creditLimit: number;
+  active: boolean;
+  balance: number;
+  available: number;
+  overLimit: boolean;
+  lastActivity: string | null;
+}
+
+export interface CustomerInput {
+  name: string;
+  code: string;
+  phone: string;
+  creditLimit: number;
+  active: boolean;
+}
+
+export interface StatementEntry {
+  kind: "SALE" | "PAYMENT";
+  id: number;
+  at: string;
+  description: string;
+  charge: number;
+  payment: number;
+  balance: number;
+  editable: boolean;
+  shiftId: number | null;
+}
+
+export interface CustomerStatement {
+  customer: Customer;
+  entries: StatementEntry[];
+}
+
+export type CustomerPaymentMethod = "CASH" | "MOMO" | "CARD" | "BANK_TRANSFER";
+
+type StatementResponse = { success: boolean; data: CustomerStatement };
+
+export async function getCustomers(stationId: number): Promise<Customer[]> {
+  return (await request<{ success: boolean; data: Customer[] }>(`/customers?stationId=${stationId}`)).data;
+}
+
+export async function createCustomer(stationId: number, input: CustomerInput): Promise<CustomerStatement> {
+  return (
+    await request<StatementResponse>("/customers", {
+      method: "POST",
+      body: JSON.stringify({ stationId, ...input }),
+    })
+  ).data;
+}
+
+export async function updateCustomer(id: number, input: CustomerInput): Promise<CustomerStatement> {
+  return (await request<StatementResponse>(`/customers/${id}`, { method: "PUT", body: JSON.stringify(input) })).data;
+}
+
+export async function getCustomerStatement(id: number): Promise<CustomerStatement> {
+  return (await request<StatementResponse>(`/customers/${id}/statement`)).data;
+}
+
+export async function receiveCustomerPayment(
+  id: number,
+  payment: { amount: number; method: CustomerPaymentMethod; reference: string; shiftId: number | null }
+): Promise<CustomerStatement> {
+  return (
+    await request<StatementResponse>(`/customers/${id}/payments`, {
+      method: "POST",
+      body: JSON.stringify(payment),
+    })
+  ).data;
+}
+
+export async function deleteCustomerPayment(id: number, paymentId: number): Promise<CustomerStatement> {
+  return (await request<StatementResponse>(`/customers/${id}/payments/${paymentId}`, { method: "DELETE" })).data;
+}
+
+export interface CreditSale {
+  id: number;
+  customerId: number;
+  customerName: string;
+  attendantId: number | null;
+  attendantName: string | null;
+  fuelCode: string;
+  fuelName: string;
+  litres: number;
+  unitPrice: number;
+  amount: number;
+  vehicleNumber: string;
+  slipNumber: string;
+  /** Set when a manager allowed the sale past the customer's limit */
+  overLimitApprovedBy: string | null;
+}
+
+export interface CreditSalePayload {
+  customerId: number;
+  attendantId: number;
+  fuelCode: string;
+  litres: number;
+  vehicleNumber: string;
+  slipNumber: string;
+  allowOverLimit?: boolean;
+}
+
+type CreditSalesResponse = { success: boolean; data: CreditSale[] };
+
+export async function getCreditSales(shiftId: number): Promise<CreditSale[]> {
+  return (await request<CreditSalesResponse>(`/shifts/${shiftId}/credit-sales`)).data;
+}
+
+export async function addCreditSale(shiftId: number, sale: CreditSalePayload): Promise<CreditSale[]> {
+  return (
+    await request<CreditSalesResponse>(`/shifts/${shiftId}/credit-sales`, {
+      method: "POST",
+      body: JSON.stringify(sale),
+    })
+  ).data;
+}
+
+export async function deleteCreditSale(shiftId: number, saleId: number): Promise<CreditSale[]> {
+  return (await request<CreditSalesResponse>(`/shifts/${shiftId}/credit-sales/${saleId}`, { method: "DELETE" })).data;
+}
+
+/* =========================
+   REPORTS
+========================= */
+
+export type ReportColumnType = "text" | "money" | "litres" | "number" | "date" | "percent";
+type ReportCell = string | number | null;
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: ReportColumnType;
+}
+
+export type ReportSection =
+  | {
+      kind: "table";
+      title: string;
+      note?: string;
+      columns: ReportColumn[];
+      rows: Record<string, ReportCell>[];
+      totals?: Record<string, ReportCell>;
+    }
+  | {
+      kind: "pairs";
+      title: string;
+      items: { label: string; value: ReportCell; type: ReportColumnType }[];
+    };
+
+export interface Report {
+  title: string;
+  subtitle: string;
+  sections: ReportSection[];
+}
+
+export async function getRangeReport(type: string, stationId: number, from: string, to: string): Promise<Report> {
+  return (
+    await request<{ success: boolean; data: Report }>(
+      `/reports/${type}?stationId=${stationId}&from=${from}&to=${to}`
+    )
+  ).data;
+}
+
+export async function getShiftReport(shiftId: number): Promise<Report> {
+  return (await request<{ success: boolean; data: Report }>(`/reports/shift/${shiftId}`)).data;
 }
