@@ -14,6 +14,8 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import DeveloperTools from "./pages/DeveloperTools";
 import CustomerAccounts from "./pages/CustomerAccounts";
+import Users from "./pages/Users";
+import Account from "./pages/Account";
 
 export default function App() {
   return (
@@ -83,6 +85,16 @@ export default function App() {
         <Route
           path="/settings"
           element={<Settings />}
+        />
+
+        <Route
+          path="/users"
+          element={<Users />}
+        />
+
+        <Route
+          path="/account"
+          element={<Account />}
         />
 
       </Route>

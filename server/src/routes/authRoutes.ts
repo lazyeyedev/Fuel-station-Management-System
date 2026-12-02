@@ -4,6 +4,7 @@ import {
   authStatus,
   login,
   me,
+  changePassword,
   setupAdmin,
 } from "../controllers/authController";
 import { requireAuth } from "../middleware/requireAuth";
@@ -18,5 +19,6 @@ router.post("/login", loginRateLimit, login);
 
 // Private
 router.get("/me", requireAuth, me);
+router.post("/change-password", requireAuth, changePassword);
 
 export default router;

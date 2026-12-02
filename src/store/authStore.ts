@@ -33,6 +33,9 @@ interface AuthStore {
     password: string
   ) => Promise<void>;
   signOut: () => void;
+
+  /** After a password change: keep using the new token and user details */
+  setSession: (token: string, user: AuthUser) => void;
 }
 
 function messageOf(err: unknown, fallback: string): string {
@@ -112,6 +115,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
         busy: false,
       });
     }
+  },
+
+  setSession: (token, user) => {
+    setToken(token);
+    set({ status: "signed-in", user, error: "" });
   },
 
   signOut: () => {

@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import Login from "../pages/Login";
 import FirstRunSetup from "../pages/FirstRunSetup";
+import ForcedPasswordChange from "../pages/ForcedPasswordChange";
 import { useStationStore } from "../store/stationStore";
 import { useAuthStore } from "../store/authStore";
 import { useConfigStore } from "../store/configStore";
@@ -19,6 +20,7 @@ function FullScreenMessage({ children }: { children: ReactNode }) {
 
 export default function AppLayout() {
   const status = useAuthStore((s) => s.status);
+  const mustChangePassword = useAuthStore((s) => s.user?.mustChangePassword ?? false);
   const init = useAuthStore((s) => s.init);
 
   const config = useConfigStore((s) => s.config);
@@ -38,18 +40,18 @@ export default function AppLayout() {
 
   // Then load how this station is set up
   useEffect(() => {
-    if (status === "signed-in") {
+    if (status === "signed-in" && !mustChangePassword) {
       void loadConfig();
     }
-  }, [status, loadConfig]);
+  }, [status, mustChangePassword, loadConfig]);
 
   // Shared data, once we know which station it is for
   useEffect(() => {
-    if (status === "signed-in" && stationId) {
+    if (status === "signed-in" && !mustChangePassword && stationId) {
       void loadAttendants(stationId);
       void loadLatestOpenShift(stationId);
     }
-  }, [status, stationId, loadAttendants, loadLatestOpenShift]);
+  }, [status, mustChangePassword, stationId, loadAttendants, loadLatestOpenShift]);
 
   if (status === "checking") {
     return <FullScreenMessage>Loading...</FullScreenMessage>;
@@ -57,6 +59,10 @@ export default function AppLayout() {
 
   if (status !== "signed-in") {
     return <Login />;
+  }
+
+  if (mustChangePassword) {
+    return <ForcedPasswordChange />;
   }
 
   if (!config) {

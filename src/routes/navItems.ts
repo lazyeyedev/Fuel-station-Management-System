@@ -11,13 +11,18 @@ import {
   Truck,
   Wallet,
   Wrench,
+  UserCog,
   type LucideIcon,
 } from "lucide-react";
+
+import type { UserRole } from "../api";
 
 export interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
+  /** Only these roles see the item. Leave out for everyone. */
+  roles?: UserRole[];
 }
 
 export const navItems: NavItem[] = [
@@ -85,12 +90,21 @@ export const navItems: NavItem[] = [
     label: "Reports",
     path: "/reports",
     icon: FileBarChart,
+    roles: ["ADMIN", "MANAGER", "ACCOUNTANT"],
+  },
+
+  {
+    label: "Users",
+    path: "/users",
+    icon: UserCog,
+    roles: ["ADMIN", "MANAGER"],
   },
 
   {
     label: "Developer Tools",
     path: "/developer-tools",
     icon: Wrench,
+    roles: ["ADMIN"],
   },
 
   {

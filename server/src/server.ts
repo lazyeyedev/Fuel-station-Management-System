@@ -9,6 +9,7 @@ import authRoutes from "./routes/authRoutes";
 import configRoutes from "./routes/configRoutes";
 import customerRoutes from "./routes/customerRoutes";
 import reportRoutes from "./routes/reportRoutes";
+import userRoutes from "./routes/userRoutes";
 import { requireAuth } from "./middleware/requireAuth";
 import { runMigrations } from "./db/migrationRunner";
 
@@ -48,6 +49,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/config", requireAuth, configRoutes);
 app.use("/api/customers", requireAuth, customerRoutes);
 app.use("/api/reports", requireAuth, reportRoutes);
+app.use("/api/users", requireAuth, userRoutes);
 app.use("/api/shifts", requireAuth, shiftRoutes);
 app.use("/api/attendants", requireAuth, attendantRoutes);
 

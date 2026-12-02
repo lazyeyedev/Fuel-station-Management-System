@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 
 import {
-  getActiveUserById,
+  getActiveUserRecord,
   readToken,
   type AuthUser,
 } from "../services/authService";
@@ -33,15 +33,25 @@ export async function requireAuth(
 
     if (scheme !== "Bearer" || !token) return deny(res);
 
-    const userId = readToken(token);
-    if (userId === null) return deny(res);
+    const claims = readToken(token);
+    if (claims === null) return deny(res);
 
     // Checked on every request so a deactivated user is locked out immediately,
-    // not when their token eventually expires.
-    const user = await getActiveUserById(userId);
-    if (!user) return deny(res);
+    // not when their token eventually expires. A password reset or change bumps
+    // the version, which signs out every older token.
+    const record = await getActiveUserRecord(claims.id);
+    if (!record || record.tokenVersion !== claims.ver) return deny(res);
 
-    req.user = user;
+    // Someone on a temporary password may only see who they are and change it
+    const allowedBeforeChange = ["/api/auth/me", "/api/auth/change-password"];
+    if (record.user.mustChangePassword && !allowedBeforeChange.includes(req.originalUrl.split("?")[0])) {
+      return res.status(403).json({
+        success: false,
+        message: "Choose a new password before continuing",
+      });
+    }
+
+    req.user = record.user;
     next();
   } catch (error) {
     console.error("Auth check failed:", error);

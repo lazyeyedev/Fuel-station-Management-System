@@ -21,6 +21,8 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   stationId: number | null;
+  /** Signed in with a temporary password: must choose their own before using the app */
+  mustChangePassword: boolean;
 }
 
 interface UserRow extends RowDataPacket {
@@ -31,6 +33,8 @@ interface UserRow extends RowDataPacket {
   password_hash: string;
   role: UserRole;
   active: number;
+  must_change_password: number;
+  token_version: number;
 }
 
 function toAuthUser(row: UserRow): AuthUser {
@@ -40,6 +44,7 @@ function toAuthUser(row: UserRow): AuthUser {
     email: row.email,
     role: row.role,
     stationId: row.station_id,
+    mustChangePassword: Boolean(row.must_change_password),
   };
 }
 
@@ -58,16 +63,16 @@ const DUMMY_HASH = bcrypt.hashSync(
 
 /* ---------- tokens ---------- */
 
-export function signToken(user: AuthUser): string {
-  return jwt.sign({ role: user.role }, getJwtSecret(), {
+export function signToken(user: AuthUser, tokenVersion: number): string {
+  return jwt.sign({ role: user.role, ver: tokenVersion }, getJwtSecret(), {
     algorithm: "HS256",
     subject: String(user.id),
     expiresIn: TOKEN_LIFETIME,
   });
 }
 
-/** Returns the user id inside a valid token, or null if the token is bad or expired. */
-export function readToken(token: string): number | null {
+/** Returns the user id and session version inside a valid token, or null if the token is bad or expired. */
+export function readToken(token: string): { id: number; ver: number } | null {
   try {
     const payload = jwt.verify(token, getJwtSecret(), {
       algorithms: ["HS256"],
@@ -76,7 +81,9 @@ export function readToken(token: string): number | null {
     if (typeof payload === "string" || !payload.sub) return null;
 
     const id = Number(payload.sub);
-    return Number.isInteger(id) ? id : null;
+    // Tokens issued before versions existed count as version 0
+    const ver = typeof payload.ver === "number" ? payload.ver : 0;
+    return Number.isInteger(id) ? { id, ver } : null;
   } catch {
     return null;
   }
@@ -116,6 +123,9 @@ export async function createFirstAdmin(data: {
 
   if (result.affectedRows === 0) return null;
 
+  // Creating the account signs them straight in
+  await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = ?", [result.insertId]);
+
   const user = await getActiveUserById(result.insertId);
   return user;
 }
@@ -123,12 +133,62 @@ export async function createFirstAdmin(data: {
 export async function getActiveUserById(
   id: number
 ): Promise<AuthUser | null> {
+  const record = await getActiveUserRecord(id);
+  return record ? record.user : null;
+}
+
+/** The user plus the session version their tokens must carry */
+export async function getActiveUserRecord(
+  id: number
+): Promise<{ user: AuthUser; tokenVersion: number } | null> {
   const [rows] = await pool.query<UserRow[]>(
     "SELECT * FROM users WHERE id = ? AND active = 1",
     [id]
   );
 
-  return rows.length ? toAuthUser(rows[0]) : null;
+  return rows.length
+    ? { user: toAuthUser(rows[0]), tokenVersion: Number(rows[0].token_version) }
+    : null;
+}
+
+/** A fresh token for a user, carrying their current session version */
+export async function issueToken(userId: number): Promise<{ token: string; user: AuthUser } | null> {
+  const record = await getActiveUserRecord(userId);
+  if (!record) return null;
+  return { token: signToken(record.user, record.tokenVersion), user: record.user };
+}
+
+/**
+ * Changes a user's own password. Signs them out on every other device and
+ * returns a new token for this one.
+ */
+export async function changeOwnPassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ token: string; user: AuthUser } | "wrong-password" | "same-password"> {
+  const [rows] = await pool.query<UserRow[]>(
+    "SELECT * FROM users WHERE id = ? AND active = 1",
+    [userId]
+  );
+  const row = rows[0];
+
+  if (!row || !(await bcrypt.compare(currentPassword, row.password_hash))) {
+    return "wrong-password";
+  }
+
+  if (await bcrypt.compare(newPassword, row.password_hash)) {
+    return "same-password";
+  }
+
+  await pool.query(
+    `UPDATE users
+        SET password_hash = ?, must_change_password = 0, token_version = token_version + 1
+      WHERE id = ?`,
+    [await hashPassword(newPassword), userId]
+  );
+
+  return (await issueToken(userId))!;
 }
 
 /** Checks email and password. Returns the user, or null for any failure. */

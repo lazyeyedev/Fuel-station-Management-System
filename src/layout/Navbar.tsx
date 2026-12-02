@@ -1,5 +1,7 @@
 import { Bell, LogOut, Search, UserCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { ROLE_LABEL } from '../utils/roles'
 
 export default function Navbar() {
   const user = useAuthStore((s) => s.user)
@@ -24,17 +26,22 @@ export default function Navbar() {
           <Bell size={18} />
         </button>
 
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-bg px-3 py-1.5">
+        <Link
+          to="/account"
+          title="My account"
+          aria-label="My account"
+          className="flex items-center gap-2 rounded-xl border border-border bg-bg px-3 py-1.5 hover:border-primary"
+        >
           <UserCircle size={22} className="text-primary" />
           <div className="leading-tight">
             <span className="block text-sm font-medium text-text-primary">
               {user?.fullName}
             </span>
-            <span className="block text-xs capitalize text-text-secondary">
-              {user?.role.toLowerCase()}
+            <span className="block text-xs text-text-secondary">
+              {user ? ROLE_LABEL[user.role] : ''}
             </span>
           </div>
-        </div>
+        </Link>
 
         <button
           type="button"

@@ -2,9 +2,12 @@ import { NavLink } from 'react-router-dom'
 import { Droplet } from 'lucide-react'
 import { navItems } from '../routes/navItems'
 import { useConfigStore } from '../store/configStore'
+import { useAuthStore } from '../store/authStore'
 
 export default function Sidebar() {
   const station = useConfigStore((s) => s.config?.station)
+  const role = useAuthStore((s) => s.user?.role)
+  const items = navItems.filter((item) => !item.roles || (role && item.roles.includes(role)))
 
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-surface">
@@ -23,7 +26,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 px-3">
-        {navItems.map(({ label, path, icon: Icon }) => (
+        {items.map(({ label, path, icon: Icon }) => (
           <NavLink
             key={path}
             to={path}

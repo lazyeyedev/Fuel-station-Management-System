@@ -4,30 +4,14 @@ import {
   authenticate,
   createFirstAdmin,
   needsSetup,
-  signToken,
+  changeOwnPassword,
+  issueToken,
 } from "../services/authService";
 import {
   clearLoginFailures,
   recordLoginFailure,
 } from "../middleware/loginRateLimit";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_BYTES = 72; // bcrypt ignores anything past 72 bytes
-
-function validatePassword(password: unknown): string | null {
-  if (typeof password !== "string") return "Password is required";
-
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
-  }
-
-  if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
-    return "Password is too long";
-  }
-
-  return null;
-}
+import { EMAIL_PATTERN, validatePassword } from "../utils/password";
 
 export async function authStatus(_req: Request, res: Response) {
   try {
@@ -77,7 +61,7 @@ export async function setupAdmin(req: Request, res: Response) {
 
     res.status(201).json({
       success: true,
-      data: { token: signToken(user), user },
+      data: await issueToken(user.id),
     });
   } catch (error) {
     console.error("Setup failed:", error);
@@ -115,7 +99,7 @@ export async function login(req: Request, res: Response) {
 
     res.json({
       success: true,
-      data: { token: signToken(user), user },
+      data: await issueToken(user.id),
     });
   } catch (error) {
     console.error("Login failed:", error);
@@ -125,4 +109,33 @@ export async function login(req: Request, res: Response) {
 
 export function me(req: Request, res: Response) {
   res.json({ success: true, data: { user: req.user } });
+}
+
+export async function changePassword(req: Request, res: Response) {
+  try {
+    const current = req.body?.currentPassword;
+    const next = req.body?.newPassword;
+
+    if (typeof current !== "string" || !current) {
+      return res.status(400).json({ success: false, message: "Enter your current password" });
+    }
+
+    const problem = validatePassword(next);
+    if (problem) return res.status(400).json({ success: false, message: problem });
+
+    const result = await changeOwnPassword(req.user!.id, current, next);
+
+    if (result === "wrong-password") {
+      return res.status(400).json({ success: false, message: "Your current password is not correct" });
+    }
+
+    if (result === "same-password") {
+      return res.status(400).json({ success: false, message: "Choose a password different from the current one" });
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Change password failed:", error);
+    res.status(500).json({ success: false, message: "Could not change the password" });
+  }
 }

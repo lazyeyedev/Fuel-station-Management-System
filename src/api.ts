@@ -259,6 +259,8 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   stationId: number | null;
+  /** Signed in with a temporary password and must choose their own first */
+  mustChangePassword: boolean;
 }
 
 interface AuthResult {
@@ -951,4 +953,55 @@ export async function getRangeReport(type: string, stationId: number, from: stri
 
 export async function getShiftReport(shiftId: number): Promise<Report> {
   return (await request<{ success: boolean; data: Report }>(`/reports/shift/${shiftId}`)).data;
+}
+
+export async function changeOwnPassword(currentPassword: string, newPassword: string): Promise<AuthResult> {
+  const response = await request<{ success: boolean; data: AuthResult }>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  return response.data;
+}
+
+/* =========================
+   STAFF ACCOUNTS
+========================= */
+
+export interface StaffUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  active: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface StaffUserInput {
+  fullName: string;
+  email: string;
+  role: UserRole;
+}
+
+export async function getUsers(): Promise<{ users: StaffUser[]; assignableRoles: UserRole[] }> {
+  return (await request<{ success: boolean; data: { users: StaffUser[]; assignableRoles: UserRole[] } }>("/users")).data;
+}
+
+export async function createUser(input: StaffUserInput & { password: string }): Promise<StaffUser> {
+  return (await request<{ success: boolean; data: StaffUser }>("/users", { method: "POST", body: JSON.stringify(input) })).data;
+}
+
+export async function updateUser(id: number, input: StaffUserInput & { active: boolean }): Promise<StaffUser> {
+  return (await request<{ success: boolean; data: StaffUser }>(`/users/${id}`, { method: "PUT", body: JSON.stringify(input) })).data;
+}
+
+export async function resetUserPassword(id: number, password: string): Promise<StaffUser> {
+  return (
+    await request<{ success: boolean; data: StaffUser }>(`/users/${id}/reset-password`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    })
+  ).data;
 }
