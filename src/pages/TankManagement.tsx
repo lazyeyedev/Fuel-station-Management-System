@@ -127,7 +127,7 @@ export default function TankManagement() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Tank Management</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Tank Management</h1>
           <p className="text-gray-400">
             What each tank should hold, against what the dip stick says.
           </p>
@@ -152,8 +152,8 @@ export default function TankManagement() {
             </p>
           )}
 
-          <div className="overflow-x-auto rounded-2xl bg-surface p-6">
-            <table className="w-full">
+          <div className="overflow-x-auto rounded-2xl bg-surface p-4 sm:p-6">
+            <table className="stack-table stack-3 w-full">
               <thead>
                 <tr className="border-b border-gray-700 text-left text-sm text-gray-400">
                   <th className="py-3">Tank</th>
@@ -187,16 +187,17 @@ export default function TankManagement() {
 
                   return (
                     <tr key={t.tankId} className="border-b border-gray-800 align-top">
-                      <td className="py-4">
+                      <td className="stack-full py-4">
                         <p className="text-white">{t.name}</p>
                         <p className="text-xs text-gray-500">
                           {t.fuelName} · holds {formatNumber(t.capacityLitres)} L
                         </p>
                       </td>
 
-                      <td className="py-3">
+                      <td data-label="Opening (L)" className="py-3">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           aria-label={`${t.name} opening`}
                           value={v.opening}
@@ -211,17 +212,18 @@ export default function TankManagement() {
                         )}
                       </td>
 
-                      <td className="py-4 font-semibold text-cyan-400">{formatNumber(t.received)}</td>
+                      <td data-label="Received (L)" className="py-4 font-semibold text-cyan-400">{formatNumber(t.received)}</td>
 
-                      <td className="py-4 font-semibold text-blue-400">{formatNumber(t.sold)}</td>
+                      <td data-label="Pump sales (L)" className="py-4 font-semibold text-blue-400">{formatNumber(t.sold)}</td>
 
-                      <td className="py-4 font-semibold text-yellow-400">
+                      <td data-label="Should hold (L)" className="py-4 font-semibold text-yellow-400">
                         {expected === null ? "—" : formatNumber(expected)}
                       </td>
 
-                      <td className="py-3">
+                      <td data-label="Dip (L)" className="py-3">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           aria-label={`${t.name} dip`}
                           value={v.dip}
@@ -231,7 +233,7 @@ export default function TankManagement() {
                         />
                       </td>
 
-                      <td
+                      <td data-label="Gain / loss (L)"
                         aria-label={`${t.name} variance`}
                         className={`py-4 font-bold ${
                           variance === null
@@ -246,11 +248,11 @@ export default function TankManagement() {
                         {variance === null ? "—" : formatNumber(variance)}
                       </td>
 
-                      <td className={`py-4 font-bold ${status ? tankStatusText[status] : "text-gray-500"}`}>
+                      <td data-label="Level" className={`py-4 font-bold ${status ? tankStatusText[status] : "text-gray-500"}`}>
                         {status ?? "—"}
                       </td>
 
-                      <td className="py-4 text-right">
+                      <td className="stack-end py-4 text-right">
                         {t.saved && !changed && <CheckCircle2 size={18} className="inline text-green-500" aria-label="Saved" />}
                         {changed && <span className="text-xs font-medium text-yellow-400">Not saved</span>}
                       </td>

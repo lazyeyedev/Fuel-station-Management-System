@@ -71,7 +71,7 @@ export function NoShifts({ title }: { title: string }) {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-white">{title}</h1>
-      <div className="rounded-2xl border border-white/10 bg-surface p-6">
+      <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-6">
         <p className="text-gray-300">There are no shifts yet.</p>
         <p className="mt-1 text-gray-400">
           Start one in{" "}

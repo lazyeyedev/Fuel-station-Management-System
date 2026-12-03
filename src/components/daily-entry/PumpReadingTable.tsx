@@ -24,7 +24,7 @@ export default function PumpReadingTable({
   );
 
   const inputClass = (enabled: boolean) =>
-    `w-28 rounded-lg p-2 ${
+    `w-28 rounded-lg p-2.5 lg:p-2 ${
       enabled
         ? "bg-bg text-white"
         : "cursor-not-allowed bg-gray-800 text-gray-400"
@@ -35,12 +35,12 @@ export default function PumpReadingTable({
 
       {pumps.map((pump) => (
 
-        <div key={pump.pumpId} className="rounded-2xl border border-white/10 bg-surface p-6">
+        <div key={pump.pumpId} className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-6">
 
-          <h2 className="mb-5 text-2xl font-bold text-green-400">{pump.pumpName}</h2>
+          <h2 className="mb-2 text-xl font-bold text-green-400 sm:mb-5 sm:text-2xl">{pump.pumpName}</h2>
 
-          <div className="overflow-x-auto">
-            <table className="w-full">
+          <div className="lg:overflow-x-auto">
+            <table className="stack-table stack-3 w-full">
 
               <thead>
                 <tr className="border-b border-gray-700 text-left text-sm text-gray-400">
@@ -68,15 +68,16 @@ export default function PumpReadingTable({
                     const changed = isChanged(n, input);
 
                     return (
-                      <tr key={n.nozzleId} className="border-b border-gray-800 align-top">
+                      <tr key={n.nozzleId} className="border-b border-gray-800 align-top last:border-b-0 lg:last:border-b">
 
-                        <td className="py-4 text-white">{n.nozzleName}</td>
+                        <td className="stack-span-2 py-4 font-semibold text-white lg:font-normal">{n.nozzleName}</td>
 
-                        <td className="py-4 font-semibold text-cyan-400">{n.attendantName}</td>
+                        <td className="stack-end py-4 font-semibold text-cyan-400">{n.attendantName}</td>
 
-                        <td className="py-3">
+                        <td className="py-3" data-label="Opening">
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             aria-label={`${n.nozzleName} opening`}
                             value={input.opening}
@@ -94,9 +95,10 @@ export default function PumpReadingTable({
                           )}
                         </td>
 
-                        <td className="py-3">
+                        <td className="py-3" data-label="Closing">
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             aria-label={`${n.nozzleName} closing`}
                             value={input.closing}
@@ -106,9 +108,10 @@ export default function PumpReadingTable({
                           />
                         </td>
 
-                        <td className="py-3">
+                        <td className="py-3" data-label="Pump test (L)">
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             aria-label={`${n.nozzleName} pump test`}
                             value={input.test}
@@ -120,6 +123,7 @@ export default function PumpReadingTable({
                         </td>
 
                         <td
+                          data-label="Litres sold"
                           className={`py-4 font-bold ${
                             result.state === "invalid"
                               ? "text-red-500"
@@ -135,11 +139,11 @@ export default function PumpReadingTable({
                           )}
                         </td>
 
-                        <td className="py-4 font-bold text-yellow-400">
+                        <td data-label={`Amount (${currencySymbol()})`} className="py-4 font-bold text-yellow-400">
                           {result.state === "ok" ? formatNumber(result.amount) : "—"}
                         </td>
 
-                        <td className="py-4 text-right">
+                        <td className="stack-end py-4 text-right lg:self-auto">
                           {n.saved && !changed && (
                             <CheckCircle2
                               size={18}

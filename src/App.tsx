@@ -1,21 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import AppLayout from "./layout/AppLayout";
+import { Pages } from "./routes/pages";
 
-import Dashboard from "./pages/Dashboard";
-import ShiftAssignment from "./pages/ShiftAssignment";
-import DailyEntry from "./pages/DailyEntry";
-import PaymentSummary from "./pages/PaymentSummary";
-import CashExpenses from "./pages/CashExpenses";
-import ShiftClosing from "./pages/ShiftClosing";
-import Receipts from "./pages/Receipts";
-import TankManagement from "./pages/TankManagement";
-import Attendants from "./pages/Attendants";
-import Reports from "./pages/Reports";
-import Settings from "./pages/Settings";
-import DeveloperTools from "./pages/DeveloperTools";
-import CustomerAccounts from "./pages/CustomerAccounts";
-import Users from "./pages/Users";
-import Account from "./pages/Account";
 
 export default function App() {
   return (
@@ -24,77 +10,77 @@ export default function App() {
 
         <Route
           path="/"
-          element={<Dashboard />}
+          element={<Pages.Dashboard />}
         />
 
         <Route
           path="/shift-assignment"
-          element={<ShiftAssignment />}
+          element={<Pages.ShiftAssignment />}
         />
 
         <Route
           path="/daily-entry"
-          element={<DailyEntry />}
+          element={<Pages.DailyEntry />}
         />
 
         <Route
           path="/payments"
-          element={<PaymentSummary />}
+          element={<Pages.PaymentSummary />}
         />
 
         <Route
           path="/cash-expenses"
-          element={<CashExpenses />}
+          element={<Pages.CashExpenses />}
         />
 
         <Route
            path="/customer-accounts"
-             element={<CustomerAccounts />}
+             element={<Pages.CustomerAccounts />}
           />
 
         <Route
           path="/shift-closing"
-          element={<ShiftClosing />}
+          element={<Pages.ShiftClosing />}
         />
 
         <Route
           path="/receipts"
-          element={<Receipts />}
+          element={<Pages.Receipts />}
         />
 
         <Route
           path="/tank-management"
-          element={<TankManagement />}
+          element={<Pages.TankManagement />}
         />
 
         <Route
           path="/attendants"
-          element={<Attendants />}
+          element={<Pages.Attendants />}
         />
 
         <Route
           path="/reports"
-          element={<Reports />}
+          element={<Pages.Reports />}
         />
 
         <Route
           path="/developer-tools"
-          element={<DeveloperTools />}
+          element={<Pages.DeveloperTools />}
         />
 
         <Route
           path="/settings"
-          element={<Settings />}
+          element={<Pages.Settings />}
         />
 
         <Route
           path="/users"
-          element={<Users />}
+          element={<Pages.Users />}
         />
 
         <Route
           path="/account"
-          element={<Account />}
+          element={<Pages.Account />}
         />
 
       </Route>

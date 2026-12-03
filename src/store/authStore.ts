@@ -58,21 +58,21 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
     initInFlight = (async () => {
       try {
+        // Already signed in on this device: go straight to "who am I" (one
+        // round trip instead of two on every app start)
+        if (getToken()) {
+          try {
+            const user = await getMe();
+            set({ status: "signed-in", user });
+            return;
+          } catch (err) {
+            if (!(err instanceof ApiError && err.status === 401)) throw err;
+            setToken(null); // expired or switched off: fall through to the checks below
+          }
+        }
+
         const { needsSetup } = await getAuthStatus();
-
-        if (needsSetup) {
-          setToken(null);
-          set({ status: "needs-setup", user: null });
-          return;
-        }
-
-        if (!getToken()) {
-          set({ status: "signed-out", user: null });
-          return;
-        }
-
-        const user = await getMe();
-        set({ status: "signed-in", user });
+        set({ status: needsSetup ? "needs-setup" : "signed-out", user: null });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           set({ status: "signed-out", user: null });

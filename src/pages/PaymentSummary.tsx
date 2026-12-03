@@ -156,7 +156,7 @@ export default function PaymentSummary() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Attendant Reconciliation</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Attendant Reconciliation</h1>
           <p className="text-gray-400">Enter what each attendant handed in, by payment type.</p>
         </div>
         <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />

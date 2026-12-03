@@ -130,7 +130,7 @@ export default function CreditSalesPanel({
   }
 
   return (
-    <div className="space-y-5 rounded-2xl bg-surface p-6">
+    <div className="space-y-5 rounded-2xl bg-surface p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold text-white">Credit sales this shift</h2>
         <p className="font-semibold text-yellow-400">Total: {formatMoney(total)}</p>
@@ -175,7 +175,8 @@ export default function CreditSalesPanel({
               </label>
               <label className="text-sm text-gray-400">
                 Litres
-                <input aria-label="Credit litres" type="number" min="0" value={litres} onChange={(e) => setLitres(e.target.value)} className={`${field} mt-1`} disabled={busy} />
+                <input aria-label="Credit litres" type="number"
+                inputMode="decimal" min="0" value={litres} onChange={(e) => setLitres(e.target.value)} className={`${field} mt-1`} disabled={busy} />
               </label>
               <label className="text-sm text-gray-400">
                 Vehicle

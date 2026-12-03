@@ -151,14 +151,14 @@ export default function Receipts() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Fuel Receipt</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Fuel Receipt</h1>
           <p className="text-gray-400">Record fuel delivered into the tanks during this shift.</p>
         </div>
         <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
       </div>
 
       {canEdit ? (
-        <div className="space-y-6 rounded-2xl bg-surface p-6">
+        <div className="space-y-6 rounded-2xl bg-surface p-4 sm:p-6">
           <div className="grid gap-6 md:grid-cols-3">
             <label className="text-gray-400">
               <span className="mb-2 block">Supplier</span>
@@ -219,15 +219,18 @@ export default function Receipts() {
                     </label>
                     <label className="text-sm text-gray-400">
                       On waybill (L)
-                      <input aria-label={`Line ${i + 1} on waybill`} type="number" min="0" value={r.ordered} onChange={(e) => updateItem(r.key, { ordered: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+                      <input aria-label={`Line ${i + 1} on waybill`} type="number"
+                      inputMode="decimal" min="0" value={r.ordered} onChange={(e) => updateItem(r.key, { ordered: e.target.value })} className={`${field} mt-1`} disabled={busy} />
                     </label>
                     <label className="text-sm text-gray-400">
                       Received (L)
-                      <input aria-label={`Line ${i + 1} received`} type="number" min="0" value={r.received} onChange={(e) => updateItem(r.key, { received: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+                      <input aria-label={`Line ${i + 1} received`} type="number"
+                      inputMode="decimal" min="0" value={r.received} onChange={(e) => updateItem(r.key, { received: e.target.value })} className={`${field} mt-1`} disabled={busy} />
                     </label>
                     <label className="text-sm text-gray-400">
                       Cost / L ({currencySymbol()})
-                      <input aria-label={`Line ${i + 1} cost`} type="number" min="0" value={r.cost} onChange={(e) => updateItem(r.key, { cost: e.target.value })} placeholder="optional" className={`${field} mt-1`} disabled={busy} />
+                      <input aria-label={`Line ${i + 1} cost`} type="number"
+                      inputMode="decimal" min="0" value={r.cost} onChange={(e) => updateItem(r.key, { cost: e.target.value })} placeholder="optional" className={`${field} mt-1`} disabled={busy} />
                     </label>
                     <div className="pb-3 text-sm">
                       {short === null ? (
@@ -300,7 +303,7 @@ export default function Receipts() {
           <p className="text-gray-400">No deliveries recorded for this shift.</p>
         ) : (
           deliveries.map((d) => (
-            <div key={d.id} className="rounded-2xl bg-surface p-6">
+            <div key={d.id} className="rounded-2xl bg-surface p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-lg font-semibold text-white">

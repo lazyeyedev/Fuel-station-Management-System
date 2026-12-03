@@ -47,7 +47,7 @@ export default function ReceivePaymentModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
 
-      <div className="w-full max-w-md rounded-2xl bg-surface p-6">
+      <div className="w-full max-w-md rounded-2xl bg-surface p-4 sm:p-6">
 
         <h2 className="text-2xl font-bold text-white">
           Receive Payment
@@ -71,7 +71,7 @@ export default function ReceivePaymentModal({
             </p>
 
             <p className="font-bold text-yellow-400">
-              {currencySymbol()} {money(outstanding)}
+              {currencySymbol()}{"\u00a0"}{money(outstanding)}
             </p>
           </div>
 
@@ -83,6 +83,7 @@ export default function ReceivePaymentModal({
 
             <input
               type="number"
+              inputMode="decimal"
               value={amount}
               onChange={(e) =>
                 setAmount(e.target.value)

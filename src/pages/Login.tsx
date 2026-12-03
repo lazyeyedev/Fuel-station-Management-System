@@ -113,8 +113,9 @@ export default function Login() {
             </p>
 
             <p className="text-sm text-text-secondary">
-              Make sure the backend is running (<code>npm run dev</code> inside
-              the <code>server</code> folder), then try again.
+              Check this device's internet or Wi-Fi connection, then try again.
+              If it keeps happening, the station's server may be switched off:
+              tell your manager.
             </p>
 
             <button

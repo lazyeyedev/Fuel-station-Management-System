@@ -47,7 +47,7 @@ export default function TankCard({
   }, [closing, capacity]);
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-6">
+    <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-6">
 
       <div className="grid grid-cols-[220px_1fr] gap-8">
 
@@ -71,6 +71,7 @@ export default function TankCard({
 
               <input
                 type="number"
+                inputMode="decimal"
                 value={opening}
                 onChange={(e) =>
                   onOpeningChange(Number(e.target.value))
@@ -86,6 +87,7 @@ export default function TankCard({
 
               <input
                 type="number"
+                inputMode="decimal"
                 value={receipts}
                 onChange={(e) =>
                   onReceiptsChange(Number(e.target.value))
@@ -125,6 +127,7 @@ export default function TankCard({
 
               <input
                 type="number"
+                inputMode="decimal"
                 value={dip}
                 onChange={(e) =>
                   onDipChange(Number(e.target.value))

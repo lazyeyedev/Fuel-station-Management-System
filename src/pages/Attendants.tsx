@@ -51,7 +51,7 @@ export default function Attendants() {
     <div className="space-y-6">
 
       <div>
-        <h1 className="text-3xl font-bold text-white">
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">
           Attendants
         </h1>
 
@@ -72,7 +72,7 @@ export default function Attendants() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
 
         <input
           placeholder="Full Name"
@@ -114,7 +114,7 @@ export default function Attendants() {
 
       ) : (
 
-        <table className="w-full">
+        <table className="stack-table w-full">
 
           <thead>
 
@@ -153,7 +153,7 @@ export default function Attendants() {
                   {person.name}
                 </td>
 
-                <td className="text-gray-300">
+                <td data-label="Phone" className="stack-end text-gray-300">
                   {person.phone || "-"}
                 </td>
 
@@ -171,7 +171,7 @@ export default function Attendants() {
 
                 </td>
 
-                <td className="text-right">
+                <td className="stack-end text-right">
 
                   {person.active && (
                     <button

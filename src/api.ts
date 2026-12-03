@@ -1,6 +1,8 @@
-// Set VITE_API_URL when the backend is not on this machine (per-customer installs)
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+// The app talks to the server on the same address it was opened from, so it works
+// the same from this computer, a phone on the station Wi-Fi, or a cloud address.
+// (In development Vite passes /api on to the backend; see vite.config.ts.)
+// Set VITE_API_URL only when the backend lives somewhere else.
+const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 /* =========================
    SIGN-IN TOKEN
@@ -63,7 +65,7 @@ async function request<T>(
     });
   } catch {
     throw new ApiError(
-      "Cannot reach the server. Check that the backend is running.",
+      "Cannot reach the server. Check your internet or Wi-Fi connection and try again.",
       0
     );
   }
@@ -1004,4 +1006,51 @@ export async function resetUserPassword(id: number, password: string): Promise<S
       body: JSON.stringify({ password }),
     })
   ).data;
+}
+
+/* ---------- search box ---------- */
+
+export interface SearchHit {
+  id: number;
+  title: string;
+  detail: string;
+}
+
+export interface SearchResults {
+  customers: SearchHit[];
+  attendants: SearchHit[];
+  users: SearchHit[];
+  shifts: SearchHit[];
+  deliveries: SearchHit[];
+}
+
+export async function searchStation(stationId: number, q: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ stationId: String(stationId), q });
+  const res = await request<{ data: SearchResults }>(`/search?${params}`, { signal });
+  return res.data;
+}
+
+/* ---------- bell alerts ---------- */
+
+export type AlertSeverity = "danger" | "warning" | "info";
+
+type AlertBase = { id: string; severity: AlertSeverity; link: string; sortKey: string };
+type ShiftRef = { shiftId: number; shiftDate: string; shiftType: Shift["shift_type"] };
+
+export type StationAlert = AlertBase &
+  (
+    | { kind: "tank-level"; level: "low" | "warning"; tankId: number; tank: string; pct: number; litres: number; capacity: number; shiftDate: string; shiftType: Shift["shift_type"] }
+    | ({ kind: "shift-left-open" } & ShiftRef)
+    | ({ kind: "readings-missing"; entered: number; assigned: number } & ShiftRef)
+    | ({ kind: "attendant-short"; attendant: string; amount: number } & ShiftRef)
+    | ({ kind: "cash-short"; amount: number } & ShiftRef)
+    | ({ kind: "tank-loss"; tank: string; litres: number; pct: number } & ShiftRef)
+    | { kind: "over-credit-limit"; customerId: number; customer: string; balance: number; limit: number }
+  );
+
+/** today = this device's own date, so "left open from an earlier day" matches the clock on the wall */
+export async function getStationAlerts(stationId: number, today: string) {
+  const params = new URLSearchParams({ stationId: String(stationId), today });
+  const res = await request<{ data: StationAlert[] }>(`/notifications?${params}`);
+  return res.data;
 }

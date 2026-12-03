@@ -154,7 +154,7 @@ const input =
   "w-full rounded-xl border border-border bg-bg px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
 
 const iconButton =
-  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-bg text-text-secondary transition-colors hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30";
+  "flex h-10 w-10 shrink-0 items-center justify-center justify-self-end rounded-xl border border-border bg-bg text-text-secondary transition-colors hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30";
 
 const addButton =
   "flex items-center gap-2 rounded-xl border border-dashed border-border px-4 py-2.5 text-sm font-medium text-text-secondary transition-colors hover:border-primary hover:text-primary disabled:opacity-50";
@@ -171,7 +171,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
+    <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-6">
       <div>
         <h2 className="text-lg font-semibold text-text-primary">
           <span className="mr-2 text-primary">{step}.</span>
@@ -520,7 +520,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
       >
         <div className="space-y-3">
           {fuels.map((f) => (
-            <div key={f.key} className="grid grid-cols-[110px_1fr_160px_40px] items-end gap-3">
+            <div key={f.key} className="grid grid-cols-2 items-end gap-3 border-b border-border pb-3 last:border-b-0 sm:grid-cols-[110px_1fr_160px_40px] sm:border-b-0 sm:pb-0">
               <label>
                 <Label>Code</Label>
                 <input
@@ -547,6 +547,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
                 <input
                   className={input}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.01"
                   value={f.price}
@@ -590,9 +591,9 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
           {tanks.map((t) => (
             <div
               key={t.key}
-              className="grid grid-cols-[70px_1fr_150px_140px_90px_90px_40px] items-end gap-3"
+              className="grid grid-cols-2 items-end gap-3 border-b border-border pb-3 last:border-b-0 lg:grid-cols-[70px_1fr_150px_140px_90px_90px_40px] lg:border-b-0 lg:pb-0"
             >
-              <div className="pb-2.5 text-sm font-semibold text-text-secondary">Tank {t.number}</div>
+              <div className="col-span-2 text-sm font-semibold text-text-secondary lg:col-span-1 lg:pb-2.5">Tank {t.number}</div>
               <label>
                 <Label>Name</Label>
                 <input
@@ -621,6 +622,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
                 <input
                   className={input}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={t.capacity}
                   onChange={(e) => updateTank(t.key, { capacity: e.target.value })}
@@ -633,6 +635,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
                 <input
                   className={input}
                   type="number"
+                  inputMode="decimal"
                   min="1"
                   max="99"
                   value={t.low}
@@ -645,6 +648,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
                 <input
                   className={input}
                   type="number"
+                  inputMode="decimal"
                   min="2"
                   max="100"
                   value={t.warn}
@@ -677,7 +681,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
       >
         <div className="space-y-4">
           {pumps.map((p) => (
-            <div key={p.key} className="space-y-3 rounded-xl border border-border bg-bg/40 p-4">
+            <div key={p.key} className="space-y-3 rounded-xl border border-border bg-bg/40 p-3 sm:p-4">
               <div className="grid grid-cols-[70px_1fr_40px] items-end gap-3">
                 <div className="pb-2.5 text-sm font-semibold text-primary">Pump {p.number}</div>
                 <label>
@@ -703,9 +707,9 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
               {p.nozzles.map((n) => (
                 <div
                   key={n.key}
-                  className="grid grid-cols-[70px_150px_170px_1fr_40px] items-end gap-3 pl-4"
+                  className="grid grid-cols-2 items-end gap-3 border-t border-border pt-3 md:grid-cols-[70px_150px_170px_1fr_40px] md:border-t-0 md:pl-4 md:pt-0"
                 >
-                  <div className="pb-2.5 text-xs font-medium text-text-secondary">Nozzle {n.number}</div>
+                  <div className="col-span-2 text-xs font-medium text-text-secondary md:col-span-1 md:pb-2.5">Nozzle {n.number}</div>
                   <label>
                     <Label>Fuel</Label>
                     <select

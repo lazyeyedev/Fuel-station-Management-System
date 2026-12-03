@@ -38,7 +38,7 @@ export default function FirstRunSetup() {
         {canSetUp ? (
           <StationSetupForm mode="first-run" />
         ) : (
-          <p className="rounded-2xl border border-border bg-surface p-6 text-text-secondary">
+          <p className="rounded-2xl border border-border bg-surface p-4 sm:p-6 text-text-secondary">
             This station has not been set up yet. Ask an administrator to sign in and
             finish the setup.
           </p>

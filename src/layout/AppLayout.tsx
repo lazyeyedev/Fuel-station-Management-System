@@ -1,5 +1,7 @@
-import { useEffect, type ReactNode } from "react";
-import { Outlet } from "react-router-dom";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { prefetchScreens } from "../routes/pages";
+import { getToken } from "../api";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import Login from "../pages/Login";
@@ -33,15 +35,35 @@ export default function AppLayout() {
 
   const stationId = config?.station?.id;
 
+  // Phones and tablets: the menu slides in and closes after choosing a page
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  // Once signed in and showing, fetch the other screens in the background
+  useEffect(() => {
+    if (status === "signed-in") prefetchScreens();
+  }, [status]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
   // Ask the server who is signed in (and whether first-time setup is needed)
   useEffect(() => {
     void init();
-  }, [init]);
+    // Signed in on this device already: ask for the station setup at the same
+    // time as "who am I", instead of after it
+    if (getToken()) void loadConfig();
+  }, [init, loadConfig]);
 
   // Then load how this station is set up
   useEffect(() => {
     if (status === "signed-in" && !mustChangePassword) {
-      void loadConfig();
+      const current = useConfigStore.getState().status;
+      if (current !== "ready" && current !== "loading") void loadConfig();
     }
   }, [status, mustChangePassword, loadConfig]);
 
@@ -93,18 +115,32 @@ export default function AppLayout() {
   return (
     <div className="app-shell flex min-h-screen bg-bg">
 
-      <Sidebar />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      <div className="app-column flex flex-1 flex-col">
+      <div className="app-column flex min-w-0 flex-1 flex-col">
 
-        <Navbar />
+        <Navbar menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} />
 
-        <main className="app-main flex-1 overflow-y-auto p-6">
-          <Outlet />
+        <main className="app-main min-w-0 flex-1 p-3 pb-10 sm:p-6">
+          <Suspense fallback={<ScreenLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
 
       </div>
 
+    </div>
+  );
+}
+
+/** Shown for the moment a screen takes to download the first time */
+function ScreenLoading() {
+  return (
+    <div role="status" aria-label="Loading screen" className="animate-pulse space-y-4">
+      <div className="h-8 w-48 rounded-lg bg-gray-800" />
+      <div className="h-4 w-72 max-w-full rounded bg-gray-800" />
+      <div className="h-40 rounded-2xl bg-surface" />
+      <div className="h-40 rounded-2xl bg-surface" />
     </div>
   );
 }

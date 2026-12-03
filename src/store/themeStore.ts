@@ -21,6 +21,8 @@ const resolve = (choice: ThemeChoice): Theme => (choice === "system" ? systemThe
 
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;
+  // Phone status bar colour follows the theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#F3F5F4" : "#0E1116");
 }
 
 interface ThemeState {

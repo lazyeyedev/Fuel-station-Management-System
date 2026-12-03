@@ -178,7 +178,7 @@ export default function Users() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Users</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Users</h1>
           <p className="text-gray-400">Who can sign in to this station, and what each person can do.</p>
         </div>
         {!adding && (
@@ -193,7 +193,7 @@ export default function Users() {
       </div>
 
       {handover && (
-        <div role="status" className="space-y-3 rounded-2xl border border-green-500/40 bg-green-500/10 p-6">
+        <div role="status" className="space-y-3 rounded-2xl border border-green-500/40 bg-green-500/10 p-4 sm:p-6">
           <p className="font-semibold text-green-300">
             {handover.reason === "created" ? "Account created." : "Password reset."} Give {handover.name} these details:
           </p>
@@ -238,7 +238,7 @@ export default function Users() {
         {users === null ? (
           <p className="text-gray-400">Loading...</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="stack-table w-full text-sm">
             <thead>
               <tr className="border-b border-gray-700 text-left text-gray-400">
                 <th className="py-2">Name</th>
@@ -253,7 +253,7 @@ export default function Users() {
               {users.map((u) =>
                 editingId === u.id ? (
                   <tr key={u.id} className="border-b border-gray-800">
-                    <td colSpan={6} className="py-4">
+                    <td colSpan={6} className="stack-full py-4">
                       <UserForm
                         initial={{ fullName: u.fullName, email: u.email, role: u.role, active: u.active }}
                         roles={roles}
@@ -270,13 +270,13 @@ export default function Users() {
                   </tr>
                 ) : (
                   <tr key={u.id} className={`border-b border-gray-800 ${u.active ? "text-gray-200" : "text-gray-500"}`}>
-                    <td className="py-3">
+                    <td className="stack-full py-3">
                       {u.fullName}
                       {u.id === me?.id && <span className="ml-2 text-xs text-green-400">you</span>}
                     </td>
-                    <td>{u.email}</td>
-                    <td>{ROLE_LABEL[u.role]}</td>
-                    <td>
+                    <td className="stack-full">{u.email}</td>
+                    <td data-label="Role">{ROLE_LABEL[u.role]}</td>
+                    <td data-label="Status">
                       {!u.active ? (
                         "Switched off"
                       ) : u.mustChangePassword ? (
@@ -285,12 +285,12 @@ export default function Users() {
                         <span className="text-green-400">Active</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Last signed in" className="stack-full">
                       {u.lastLoginAt
                         ? new Date(u.lastLoginAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
                         : "Never"}
                     </td>
-                    <td className="whitespace-nowrap text-right">
+                    <td className="stack-full stack-end whitespace-nowrap text-right">
                       {canManage(u) && (
                         <>
                           <button

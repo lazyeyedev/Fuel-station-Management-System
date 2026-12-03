@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0E1116" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Fuel Station" />
     <title>Fuel Station Manager</title>
     <script>
       // Set the saved theme before anything draws, so the page never flashes the wrong colours.
@@ -12,6 +19,8 @@
         try { c = localStorage.getItem("fuel-station-theme") || "dark"; } catch (e) {}
         if (c === "system") c = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", c === "light" ? "light" : "dark");
+        // Phone status bar colour follows the theme
+        if (c === "light") document.querySelector('meta[name="theme-color"]').setAttribute("content", "#F3F5F4");
       })();
     </script>
   </head>

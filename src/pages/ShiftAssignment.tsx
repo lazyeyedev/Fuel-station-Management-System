@@ -151,7 +151,7 @@ export default function ShiftAssignment() {
     <div className="space-y-6">
 
       <div>
-        <h1 className="text-3xl font-bold text-white">
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">
           Shift Assignment
         </h1>
 
@@ -179,7 +179,7 @@ export default function ShiftAssignment() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4 rounded-2xl bg-surface p-6">
+      <div className="grid grid-cols-3 gap-4 rounded-2xl bg-surface p-4 sm:p-6">
 
         <label className="text-sm text-gray-400">
           <span className="mb-1 block">Date</span>
@@ -227,14 +227,14 @@ export default function ShiftAssignment() {
 
       </div>
 
-      <div className="rounded-2xl bg-surface p-6">
+      <div className="rounded-2xl bg-surface p-4 sm:p-6">
 
         {loading ? (
           <div className="py-12 text-center text-gray-400">
             Loading pumps and nozzles...
           </div>
         ) : (
-          <table className="w-full">
+          <table className="stack-table w-full">
 
             <thead>
               <tr className="border-b border-gray-700 text-gray-400">
@@ -268,11 +268,11 @@ export default function ShiftAssignment() {
                       {assignment.nozzle.nozzle_name}
                     </td>
 
-                    <td className="text-green-400">
+                    <td className="stack-end text-green-400">
                       {assignment.nozzle.fuel_type_name}
                     </td>
 
-                    <td>
+                    <td data-label="Attendant" className="stack-full">
 
                       <select
                         value={

@@ -26,7 +26,7 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
   const variance = handedIn + attendant.attendantExpenses - attendant.expected;
 
   return (
-    <div className="space-y-6 rounded-2xl bg-surface p-6">
+    <div className="space-y-6 rounded-2xl bg-surface p-4 sm:p-6">
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-2xl font-bold text-white">{attendant.name}</h2>
@@ -62,6 +62,7 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
             {label}
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               aria-label={`${attendant.name} ${label}`}
               value={values[key]}

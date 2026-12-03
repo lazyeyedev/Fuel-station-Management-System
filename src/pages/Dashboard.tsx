@@ -101,14 +101,14 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-surface p-6">
+      <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-6">
         {station.brandName && (
           <p className="text-sm font-semibold uppercase tracking-wide text-green-400">
             {station.brandName}
           </p>
         )}
 
-        <h1 className="text-3xl font-bold text-white">{station.name}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">{station.name}</h1>
 
         <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
           <div className="flex items-center gap-3">

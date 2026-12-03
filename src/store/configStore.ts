@@ -23,24 +23,33 @@ function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+let loadInFlight: Promise<void> | null = null;
+
 export const useConfigStore = create<ConfigStore>((set) => ({
   config: null,
   status: "idle",
   error: "",
   saving: false,
 
-  load: async () => {
+  load: () => {
+    // Two callers at once share one request
+    if (loadInFlight) return loadInFlight;
     set({ status: "loading", error: "" });
 
-    try {
-      const config = await getStationConfig();
-      set({ config, status: "ready" });
-    } catch (err) {
-      set({
-        status: "error",
-        error: messageOf(err, "Could not load the station setup"),
-      });
-    }
+    loadInFlight = (async () => {
+      try {
+        const config = await getStationConfig();
+        set({ config, status: "ready" });
+      } catch (err) {
+        set({
+          status: "error",
+          error: messageOf(err, "Could not load the station setup"),
+        });
+      } finally {
+        loadInFlight = null;
+      }
+    })();
+    return loadInFlight;
   },
 
   save: async (payload) => {

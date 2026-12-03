@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import {
   createCustomer,
@@ -91,7 +92,8 @@ function CustomerForm({
         </label>
         <label className="text-sm text-gray-400">
           Credit limit ({currencySymbol()})
-          <input aria-label="Credit limit" type="number" min="0" value={form.limit} onChange={(e) => setForm({ ...form, limit: e.target.value })} className={`${field} mt-1`} disabled={busy} />
+          <input aria-label="Credit limit" type="number"
+          inputMode="decimal" min="0" value={form.limit} onChange={(e) => setForm({ ...form, limit: e.target.value })} className={`${field} mt-1`} disabled={busy} />
         </label>
       </div>
 
@@ -130,8 +132,17 @@ export default function CustomerAccounts() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
+  // ?customer=12 (from search or an alert) opens that customer's statement
+  const [searchParams] = useSearchParams();
+  const wanted = Number(searchParams.get("customer")) || null;
+  const [selectedId, setSelectedId] = useState<number | null>(wanted);
+  useEffect(() => {
+    if (wanted) {
+      setAdding(false);
+      setSelectedId(wanted);
+    }
+  }, [wanted]);
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [statement, setStatement] = useState<CustomerStatement | null>(null);
   const [editing, setEditing] = useState(false);
 
@@ -249,7 +260,7 @@ export default function CustomerAccounts() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Customer Accounts</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Customer Accounts</h1>
           <p className="text-gray-400">Customers who buy fuel on credit and pay later.</p>
         </div>
         {managesAccounts && !adding && (
@@ -399,7 +410,8 @@ export default function CustomerAccounts() {
                   <div className="grid gap-3 md:grid-cols-2">
                     <label className="text-sm text-gray-400">
                       Amount ({currencySymbol()})
-                      <input aria-label="Payment amount" type="number" min="0" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder={String(c.balance)} className={`${field} mt-1`} disabled={busy} />
+                      <input aria-label="Payment amount" type="number"
+                      inputMode="decimal" min="0" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder={String(c.balance)} className={`${field} mt-1`} disabled={busy} />
                     </label>
                     <label className="text-sm text-gray-400">
                       Paid by

@@ -17,16 +17,16 @@ export default function Account() {
 
   return (
     <div className="max-w-xl space-y-6">
-      <h1 className="text-3xl font-bold text-text-primary">My account</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl text-text-primary">My account</h1>
 
-      <div className="space-y-1 rounded-2xl border border-border bg-surface p-6">
+      <div className="space-y-1 rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <p className="text-xl font-semibold text-text-primary">{user.fullName}</p>
         <p className="text-text-secondary">{user.email}</p>
         <p className="pt-2 text-sm text-text-primary">{ROLE_LABEL[user.role]}</p>
         <p className="text-sm text-text-secondary">{ROLE_ABOUT[user.role]}</p>
       </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <h2 className="text-lg font-semibold text-text-primary">Appearance</h2>
         <p className="mb-4 text-sm text-text-secondary">Saved on this device only, so each computer can have its own setting.</p>
         <div role="radiogroup" aria-label="Appearance" className="grid gap-3 sm:grid-cols-3">
@@ -48,7 +48,7 @@ export default function Account() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold text-text-primary">Change password</h2>
         <ChangePasswordForm />
       </div>

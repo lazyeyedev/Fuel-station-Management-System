@@ -5,6 +5,7 @@ import pool from "./config/database";
 import { getJwtSecret } from "./config/env";
 import shiftRoutes from "./routes/shiftRoutes";
 import attendantRoutes from "./routes/attendantRoutes";
+import lookupRoutes from "./routes/lookupRoutes";
 import authRoutes from "./routes/authRoutes";
 import configRoutes from "./routes/configRoutes";
 import customerRoutes from "./routes/customerRoutes";
@@ -52,6 +53,7 @@ app.use("/api/reports", requireAuth, reportRoutes);
 app.use("/api/users", requireAuth, userRoutes);
 app.use("/api/shifts", requireAuth, shiftRoutes);
 app.use("/api/attendants", requireAuth, attendantRoutes);
+app.use("/api", requireAuth, lookupRoutes);
 
 app.get("/api/db-test", requireAuth, async (_req, res) => {
   try {

@@ -82,7 +82,7 @@ function SectionView({ section }: { section: ReportSection }) {
                   typeof item.value === "number" && item.value < 0 ? "text-red-400" : "text-white"
                 }`}
               >
-                {item.type === "money" && item.value !== null && item.value !== "" ? `${currencySymbol()} ` : ""}
+                {item.type === "money" && item.value !== null && item.value !== "" ? `${currencySymbol()}\u00a0` : ""}
                 {formatCell(item.value, item.type) || "—"}
               </dd>
             </div>
@@ -211,7 +211,7 @@ export default function Reports() {
   if (!allowed) {
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-bold text-white">Reports</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">Reports</h1>
         <p className="rounded-xl border border-gray-700 bg-surface p-4 text-gray-300">
           Reports are available to administrators, managers and the accountant.
         </p>
@@ -248,7 +248,7 @@ export default function Reports() {
 
       <div className="no-print space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-white">Reports</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Reports</h1>
           <p className="text-gray-400">Choose a report and a period. Download it for Excel, or print it or save it as a PDF.</p>
         </div>
 

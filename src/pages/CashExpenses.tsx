@@ -115,7 +115,7 @@ export default function CashExpenses() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Cash Expenses</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Cash Expenses</h1>
           <p className="text-gray-400">Cash paid out during the shift.</p>
         </div>
         <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
@@ -126,7 +126,7 @@ export default function CashExpenses() {
       ) : (
         <>
           {canEdit ? (
-            <div className="rounded-2xl bg-surface p-6">
+            <div className="rounded-2xl bg-surface p-4 sm:p-6">
               <div className="grid gap-6 md:grid-cols-2">
                 <label className="text-gray-400">
                   <span className="mb-2 block">Description</span>
@@ -143,6 +143,7 @@ export default function CashExpenses() {
                   <span className="mb-2 block">Amount ({currencySymbol()})</span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
@@ -205,7 +206,7 @@ export default function CashExpenses() {
             </p>
           )}
 
-          <div className="rounded-2xl bg-surface p-6">
+          <div className="rounded-2xl bg-surface p-4 sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold text-white">Expenses this shift</h2>
               <h2 className="font-bold text-green-400">Total: {formatMoney(total)}</h2>

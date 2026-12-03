@@ -24,7 +24,7 @@ export default function FuelPriceCard({ nozzles }: Props) {
   );
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-6 shadow-lg">
+    <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-6 shadow-lg">
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold text-white">Fuel Prices</h2>

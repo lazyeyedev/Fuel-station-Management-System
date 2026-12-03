@@ -39,8 +39,9 @@ export function formatNumber(value: number): string {
   });
 }
 
+/** The space is a no-break space, so "GH₵ 1,250.00" never splits across two lines. */
 export function formatMoney(value: number): string {
-  return `${currencySymbol()} ${formatNumber(value)}`;
+  return `${currencySymbol()}\u00a0${formatNumber(value)}`;
 }
 
 export type TankStatus = "LOW" | "WARNING" | "NORMAL";

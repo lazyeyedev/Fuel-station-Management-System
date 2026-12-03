@@ -105,7 +105,7 @@ export default function ShiftClosing() {
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-bold text-white">Shift Closing</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">Shift Closing</h1>
         <p className="text-gray-400">Check the money, count the cash, and close the shift.</p>
       </div>
       <ShiftPicker shifts={shifts} selectedId={selectedId} onSelect={select} />
@@ -238,6 +238,7 @@ export default function ShiftClosing() {
                 <span className="mb-2 block">Cash counted ({currencySymbol()})</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={cashCounted}
                   onChange={(e) => setCashCounted(e.target.value)}
@@ -261,7 +262,7 @@ export default function ShiftClosing() {
 
       <div className={panel}>
         <h2 className="mb-4 text-xl font-bold text-white">By attendant</h2>
-        <table className="w-full">
+        <table className="stack-table stack-3 w-full">
           <thead>
             <tr className="border-b border-gray-700 text-left text-gray-400">
               <th className="py-2">Attendant</th>
@@ -273,10 +274,10 @@ export default function ShiftClosing() {
           <tbody>
             {rec.attendants.map((a) => (
               <tr key={a.attendantId} className="border-b border-gray-800 text-gray-200">
-                <td className="py-3">{a.name}</td>
-                <td className="text-right">{formatMoney(a.expected)}</td>
-                <td className="text-right">{a.paymentsEntered ? formatMoney(a.accounted) : "—"}</td>
-                <td className={`text-right font-bold ${a.paymentsEntered ? tone(a.variance) : "text-gray-500"}`}>
+                <td className="stack-full py-3">{a.name}</td>
+                <td data-label="Should have" className="text-right">{formatMoney(a.expected)}</td>
+                <td data-label="Accounted for" className="text-right">{a.paymentsEntered ? formatMoney(a.accounted) : "—"}</td>
+                <td data-label="Short / over" className={`text-right font-bold ${a.paymentsEntered ? tone(a.variance) : "text-gray-500"}`}>
                   {a.paymentsEntered ? formatMoney(a.variance) : "Not entered"}
                 </td>
               </tr>
@@ -322,7 +323,7 @@ export default function ShiftClosing() {
           </div>
 
           {rec.deposits.length > 0 && (
-            <table className="w-full">
+            <table className="stack-table w-full">
               <thead>
                 <tr className="border-b border-gray-700 text-left text-gray-400">
                   <th className="py-2">Date</th>
@@ -336,13 +337,13 @@ export default function ShiftClosing() {
               <tbody>
                 {rec.deposits.map((d) => (
                   <tr key={d.id} className="border-b border-gray-800 text-gray-200">
-                    <td className="py-3">{d.depositDate}</td>
-                    <td>{d.bankName}</td>
-                    <td>{d.slipNumber}</td>
-                    <td>{d.recordedBy ?? "—"}</td>
-                    <td className="text-right font-bold">{formatMoney(d.amount)}</td>
+                    <td data-label="Date" className="py-3">{d.depositDate}</td>
+                    <td data-label="Bank">{d.bankName}</td>
+                    <td data-label="Slip">{d.slipNumber}</td>
+                    <td data-label="Recorded by">{d.recordedBy ?? "—"}</td>
+                    <td data-label="Amount" className="text-right font-bold">{formatMoney(d.amount)}</td>
                     {canClose && (
-                      <td className="text-right">
+                      <td className="stack-end text-right">
                         <button
                           type="button"
                           aria-label={`Remove deposit ${d.slipNumber}`}
@@ -373,6 +374,7 @@ export default function ShiftClosing() {
                 Amount ({currencySymbol()})
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={deposit.amount}
                   placeholder={toBank > 0 ? String(Math.round(toBank * 100) / 100) : ""}

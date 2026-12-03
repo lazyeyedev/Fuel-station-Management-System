@@ -15,7 +15,7 @@ export default function PageContainer({ title, description, children }: PageCont
           <p className="mt-1 text-sm text-text-secondary">{description}</p>
         )}
       </div>
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-black/20">
+      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-lg shadow-black/20">
         {children}
       </div>
     </div>

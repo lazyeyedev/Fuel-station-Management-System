@@ -201,7 +201,7 @@ export default function DailyEntry() {
   if (shifts.length === 0) {
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-bold text-white">Daily Entry</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl text-white">Daily Entry</h1>
         <div className={panel}>
           <p className="text-gray-300">There are no shifts yet.</p>
           <p className="mt-1 text-gray-400">
@@ -219,7 +219,7 @@ export default function DailyEntry() {
       <div className="flex flex-wrap items-end justify-between gap-4">
 
         <div>
-          <h1 className="text-3xl font-bold text-white">Daily Entry</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl text-white">Daily Entry</h1>
           <p className="text-gray-400">Meter readings for each nozzle at the end of the shift.</p>
         </div>
 
@@ -276,7 +276,7 @@ export default function DailyEntry() {
           <DailyTotals totals={totals} />
 
           {canEdit && (
-            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-bg/95 py-4 backdrop-blur">
+            <div className="sticky bottom-0 -mx-3 flex flex-wrap items-center justify-end gap-3 border-t border-gray-800 bg-bg/95 px-3 py-3 backdrop-blur sm:mx-0 sm:gap-4 sm:px-0 sm:py-4">
               {saveError && (
                 <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>
               )}
@@ -293,7 +293,7 @@ export default function DailyEntry() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {saving ? "Saving..." : "Save readings"}
               </button>
