@@ -56,23 +56,30 @@ export default function ChartPanel({
           <AreaChart data={data}>
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke="#2A2F38"
+              stroke="var(--color-border)"
             />
 
             <XAxis
               dataKey="day"
-              stroke="#9CA3AF"
+              stroke="var(--color-text-secondary)"
             />
 
-            <YAxis stroke="#9CA3AF" />
+            <YAxis stroke="var(--color-text-secondary)" />
 
-            <Tooltip />
+            <Tooltip
+              contentStyle={{
+                background: "var(--color-surface)",
+                border: "1px solid var(--color-border)",
+                borderRadius: 12,
+                color: "var(--color-text-primary)",
+              }}
+            />
 
             <Area
               type="monotone"
               dataKey="sales"
-              stroke="#39D353"
-              fill="#39D353"
+              stroke="var(--color-primary)"
+              fill="var(--color-primary)"
               fillOpacity={0.2}
             />
           </AreaChart>

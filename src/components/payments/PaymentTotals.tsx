@@ -35,7 +35,7 @@ export default function PaymentTotals({
   const variance = submitted - expected;
 
   return (
-    <div className="rounded-2xl bg-[#171C22] p-6">
+    <div className="rounded-2xl bg-surface p-6">
 
       <h2 className="mb-6 text-2xl font-bold text-white">
         Shift Totals

@@ -67,7 +67,7 @@ const heading = (label: string, type: ReportColumnType) =>
   type === "money" ? `${label} (${currencySymbol()})` : type === "litres" ? `${label} (L)` : label;
 
 function SectionView({ section }: { section: ReportSection }) {
-  const box = "rounded-2xl bg-[#171C22] p-6";
+  const box = "rounded-2xl bg-surface p-6";
 
   if (section.kind === "pairs") {
     return (
@@ -212,7 +212,7 @@ export default function Reports() {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-bold text-white">Reports</h1>
-        <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-gray-300">
+        <p className="rounded-xl border border-gray-700 bg-surface p-4 text-gray-300">
           Reports are available to administrators, managers and the accountant.
         </p>
       </div>
@@ -228,7 +228,12 @@ export default function Reports() {
       const period = type === "shift" ? report.subtitle.split(" · ").slice(1).join(" ") : `${from}_to_${to}`;
       await downloadReportExcel(
         report,
-        { station: stationName, currency: station?.currency ?? "", generatedBy: user?.fullName ?? "" },
+        {
+          station: stationName,
+          currency: currencySymbol(),
+          generatedBy: user?.fullName ?? "",
+          generatedAt: generatedAt ?? undefined,
+        },
         `${report.title} ${period}.xlsx`.replace(/[\\/:*?"<>|]/g, "-")
       );
     } catch (err) {
@@ -257,7 +262,7 @@ export default function Reports() {
               className={`rounded-xl border p-4 text-left transition-colors ${
                 type === r.id
                   ? "border-green-500 bg-green-500/10"
-                  : "border-gray-700 bg-[#171C22] hover:border-gray-500"
+                  : "border-gray-700 bg-surface hover:border-gray-500"
               }`}
             >
               <p className="font-semibold text-white">{r.name}</p>
@@ -266,7 +271,7 @@ export default function Reports() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-end gap-4 rounded-2xl bg-[#171C22] p-5">
+        <div className="flex flex-wrap items-end gap-4 rounded-2xl bg-surface p-5">
           {type === "shift" ? (
             shiftsError ? (
               <p className="text-red-300">{shiftsError}</p>
@@ -281,11 +286,11 @@ export default function Reports() {
             <>
               <label className="text-sm text-gray-400">
                 <span className="mb-1 block">From</span>
-                <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl bg-[#0E1116] px-3 py-2 text-white" />
+                <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl bg-bg px-3 py-2 text-white" />
               </label>
               <label className="text-sm text-gray-400">
                 <span className="mb-1 block">To</span>
-                <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl bg-[#0E1116] px-3 py-2 text-white" />
+                <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl bg-bg px-3 py-2 text-white" />
               </label>
               <div className="flex flex-wrap gap-2">
                 {ranges.map((r) => (
@@ -311,7 +316,7 @@ export default function Reports() {
               type="button"
               onClick={exportExcel}
               disabled={!report || loading || exporting}
-              className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
             >
               <FileSpreadsheet size={18} /> {exporting ? "Preparing..." : "Download Excel"}
             </button>

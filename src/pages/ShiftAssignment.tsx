@@ -172,14 +172,14 @@ export default function ShiftAssignment() {
           <button
             type="button"
             onClick={() => navigate(`/daily-entry?shift=${createdShiftId}`)}
-            className="rounded-xl bg-green-600 px-5 py-2 font-semibold text-white hover:bg-green-500"
+            className="rounded-xl bg-green-600 px-5 py-2 font-semibold text-on-accent hover:bg-green-500"
           >
             Enter readings
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4 rounded-2xl bg-[#171C22] p-6">
+      <div className="grid grid-cols-3 gap-4 rounded-2xl bg-surface p-6">
 
         <label className="text-sm text-gray-400">
           <span className="mb-1 block">Date</span>
@@ -187,7 +187,7 @@ export default function ShiftAssignment() {
             type="date"
             value={date}
             onChange={(e) => { setDate(e.target.value); setCreatedShiftId(null); }}
-            className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
+            className="w-full rounded-xl bg-bg p-3 text-white"
           />
         </label>
 
@@ -204,7 +204,7 @@ export default function ShiftAssignment() {
                 | "NIGHT"
             );
           }}
-          className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
+          className="w-full rounded-xl bg-bg p-3 text-white"
         >
           <option value="MORNING">
             Morning
@@ -222,12 +222,12 @@ export default function ShiftAssignment() {
 
         <div className="text-sm text-gray-400">
           <span className="mb-1 block">Opened by</span>
-          <p className="rounded-xl bg-[#0E1116] p-3 text-white">{userName}</p>
+          <p className="rounded-xl bg-bg p-3 text-white">{userName}</p>
         </div>
 
       </div>
 
-      <div className="rounded-2xl bg-[#171C22] p-6">
+      <div className="rounded-2xl bg-surface p-6">
 
         {loading ? (
           <div className="py-12 text-center text-gray-400">
@@ -284,7 +284,7 @@ export default function ShiftAssignment() {
                             e.target.value
                           )
                         }
-                        className="w-full rounded-lg bg-[#0E1116] p-3 text-white"
+                        className="w-full rounded-lg bg-bg p-3 text-white"
                       >
 
                         <option value="">
@@ -327,7 +327,7 @@ export default function ShiftAssignment() {
           loading ||
           attendants.length === 0
         }
-        className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {saving
           ? "Saving..."

@@ -15,7 +15,7 @@ import {
 import { currentStationId, useConfigStore } from "../../store/configStore";
 import { formatMoney, formatNumber } from "../../utils/stationConfig";
 
-const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
+const field = "w-full rounded-xl bg-bg p-3 text-white disabled:opacity-50";
 
 interface Props {
   shiftId: number;
@@ -130,7 +130,7 @@ export default function CreditSalesPanel({
   }
 
   return (
-    <div className="space-y-5 rounded-2xl bg-[#171C22] p-6">
+    <div className="space-y-5 rounded-2xl bg-surface p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold text-white">Credit sales this shift</h2>
         <p className="font-semibold text-yellow-400">Total: {formatMoney(total)}</p>
@@ -189,7 +189,7 @@ export default function CreditSalesPanel({
                 type="button"
                 onClick={() => save()}
                 disabled={busy}
-                className="rounded-xl bg-green-600 px-5 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                className="rounded-xl bg-green-600 px-5 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
               >
                 Add
               </button>

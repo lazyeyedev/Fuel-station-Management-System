@@ -47,7 +47,7 @@ export default function ReceivePaymentModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
 
-      <div className="w-full max-w-md rounded-2xl bg-[#171C22] p-6">
+      <div className="w-full max-w-md rounded-2xl bg-surface p-6">
 
         <h2 className="text-2xl font-bold text-white">
           Receive Payment
@@ -87,7 +87,7 @@ export default function ReceivePaymentModal({
               onChange={(e) =>
                 setAmount(e.target.value)
               }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
+              className="w-full rounded-xl bg-bg p-3 text-white"
             />
 
           </div>
@@ -108,7 +108,7 @@ export default function ReceivePaymentModal({
                     | "Card"
                 )
               }
-              className="w-full rounded-xl bg-[#0E1116] p-3 text-white"
+              className="w-full rounded-xl bg-bg p-3 text-white"
             >
               <option>Cash</option>
               <option>MoMo</option>
@@ -130,7 +130,7 @@ export default function ReceivePaymentModal({
 
           <button
             onClick={submit}
-            className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-500"
+            className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-on-accent hover:bg-green-500"
           >
             Receive Payment
           </button>

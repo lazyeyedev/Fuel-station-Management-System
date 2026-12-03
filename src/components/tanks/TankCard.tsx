@@ -47,7 +47,7 @@ export default function TankCard({
   }, [closing, capacity]);
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
+    <div className="rounded-2xl border border-white/10 bg-surface p-6">
 
       <div className="grid grid-cols-[220px_1fr] gap-8">
 
@@ -75,7 +75,7 @@ export default function TankCard({
                 onChange={(e) =>
                   onOpeningChange(Number(e.target.value))
                 }
-                className="w-full rounded-xl border border-gray-700 bg-[#0E1116] p-3 text-white"
+                className="w-full rounded-xl border border-gray-700 bg-bg p-3 text-white"
               />
             </div>
 
@@ -90,7 +90,7 @@ export default function TankCard({
                 onChange={(e) =>
                   onReceiptsChange(Number(e.target.value))
                 }
-                className="w-full rounded-xl border border-gray-700 bg-[#0E1116] p-3 text-white"
+                className="w-full rounded-xl border border-gray-700 bg-bg p-3 text-white"
               />
             </div>
 
@@ -129,7 +129,7 @@ export default function TankCard({
                 onChange={(e) =>
                   onDipChange(Number(e.target.value))
                 }
-                className="w-full rounded-xl border border-gray-700 bg-[#0E1116] p-3 text-white"
+                className="w-full rounded-xl border border-gray-700 bg-bg p-3 text-white"
               />
             </div>
 

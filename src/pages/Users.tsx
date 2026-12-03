@@ -12,8 +12,8 @@ import {
 import { useAuthStore } from "../store/authStore";
 import { ROLE_ABOUT, ROLE_LABEL, generateTemporaryPassword } from "../utils/roles";
 
-const panel = "rounded-2xl bg-[#171C22] p-6";
-const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
+const panel = "rounded-2xl bg-surface p-6";
+const field = "w-full rounded-xl bg-bg p-3 text-white disabled:opacity-50";
 
 interface Handover {
   name: string;
@@ -111,7 +111,7 @@ function UserForm({
         <button type="button" onClick={onCancel} disabled={busy} className="rounded-xl border border-gray-600 px-5 py-2.5 text-gray-300">
           Cancel
         </button>
-        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-green-600 px-6 py-2.5 font-semibold text-white hover:bg-green-500 disabled:opacity-50">
+        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-green-600 px-6 py-2.5 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50">
           {busy ? "Saving..." : isNew ? "Create account" : "Save"}
         </button>
       </div>
@@ -185,7 +185,7 @@ export default function Users() {
           <button
             type="button"
             onClick={() => { setAdding(true); setEditingId(null); setHandover(null); }}
-            className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-500"
+            className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-on-accent hover:bg-green-500"
           >
             <Plus size={18} /> Add user
           </button>

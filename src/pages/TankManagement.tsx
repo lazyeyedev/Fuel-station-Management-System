@@ -120,7 +120,7 @@ export default function TankManagement() {
   if (shifts.length === 0) return <NoShifts title="Tank Management" />;
 
   const field = (enabled: boolean) =>
-    `w-28 rounded-lg p-2 ${enabled ? "bg-[#0E1116] text-white" : "cursor-not-allowed bg-gray-800 text-gray-400"}`;
+    `w-28 rounded-lg p-2 ${enabled ? "bg-bg text-white" : "cursor-not-allowed bg-gray-800 text-gray-400"}`;
 
   return (
     <div className="space-y-6">
@@ -140,7 +140,7 @@ export default function TankManagement() {
       ) : (
         <>
           {data.shift.status !== "OPEN" && (
-            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+            <p className="rounded-xl border border-gray-700 bg-surface p-4 text-sm text-gray-300">
               This shift is closed. Its dips can no longer be changed.
             </p>
           )}
@@ -152,7 +152,7 @@ export default function TankManagement() {
             </p>
           )}
 
-          <div className="overflow-x-auto rounded-2xl bg-[#171C22] p-6">
+          <div className="overflow-x-auto rounded-2xl bg-surface p-6">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-700 text-left text-sm text-gray-400">
@@ -262,14 +262,14 @@ export default function TankManagement() {
           </div>
 
           {canEdit && (
-            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-bg/95 py-4 backdrop-blur">
               {saveError && <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>}
               {savedMessage && !saveError && <p role="status" className="mr-auto text-sm text-green-400">{savedMessage}</p>}
               <button
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save dips"}
               </button>

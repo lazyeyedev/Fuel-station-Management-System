@@ -101,7 +101,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
+      <div className="rounded-2xl border border-white/10 bg-surface p-6">
         {station.brandName && (
           <p className="text-sm font-semibold uppercase tracking-wide text-green-400">
             {station.brandName}

@@ -13,7 +13,7 @@ export default function TankGauge({
     <div className="flex flex-col items-center">
 
       <div
-        className="relative h-72 w-28 overflow-hidden rounded-b-3xl rounded-t-xl border-4 border-gray-500 bg-[#0E1116]"
+        className="relative h-72 w-28 overflow-hidden rounded-b-3xl rounded-t-xl border-4 border-gray-500 bg-bg"
       >
         <div
           className={`absolute bottom-0 left-0 w-full transition-all duration-700 ${

@@ -796,7 +796,7 @@ export default function StationSetupForm({ mode, readOnly = false }: Props) {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="rounded-xl bg-primary px-8 py-3 font-semibold text-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-primary px-8 py-3 font-semibold text-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving
               ? "Saving..."

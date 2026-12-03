@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shell Station Manager</title>
+    <title>Fuel Station Manager</title>
+    <script>
+      // Set the saved theme before anything draws, so the page never flashes the wrong colours.
+      (function () {
+        var c = "dark";
+        try { c = localStorage.getItem("fuel-station-theme") || "dark"; } catch (e) {}
+        if (c === "system") c = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", c === "light" ? "light" : "dark");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

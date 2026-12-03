@@ -8,6 +8,67 @@
   --color-border: #232a33;
   --color-text-primary: #e6e9ed;
   --color-text-secondary: #8b949e;
+  /* fixed colours that do not change with the theme */
+  --color-ink: #0e1116; /* dark text on the bright green buttons */
+  --color-on-accent: #ffffff; /* white text on green and red buttons */
+}
+
+/* =========================
+   LIGHT THEME
+   The screens are written with dark-theme classes (text-white, gray-400,
+   ...). In light mode the same classes point at light-theme colours: the
+   grey scale flips, "white" text becomes near-black, and bright accent
+   colours get darker so they stay readable on white.
+========================= */
+
+:root {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f3f5f4;
+  --color-surface: #ffffff;
+  --color-border: #d8dedb;
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-primary: #16a34a;
+  --color-accent: #4d7c0f;
+
+  --color-white: #111827;
+
+  --color-gray-100: #1f2937;
+  --color-gray-200: #1f2937;
+  --color-gray-300: #374151;
+  --color-gray-400: #4b5563;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #b8bec7;
+  --color-gray-700: #d6dbe0;
+  --color-gray-800: #e5e8ec;
+  --color-gray-900: #eef1f3;
+
+  --color-green-100: #14532d;
+  --color-green-300: #166534;
+  --color-green-400: #15803d;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-yellow-300: #854d0e;
+  --color-yellow-400: #a16207;
+  --color-amber-400: #b45309;
+  --color-orange-400: #c2410c;
+  --color-blue-400: #1d4ed8;
+  --color-cyan-400: #0e7490;
+  --color-rose-400: #be123c;
+}
+
+:root[data-theme="light"] body {
+  background-color: var(--color-bg);
+}
+
+/* Cards in light mode get a soft edge so they don't melt into the page. */
+:root[data-theme="light"] .bg-surface {
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
 }
 
 body {

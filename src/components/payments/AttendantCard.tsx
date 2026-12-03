@@ -26,7 +26,7 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
   const variance = handedIn + attendant.attendantExpenses - attendant.expected;
 
   return (
-    <div className="space-y-6 rounded-2xl bg-[#171C22] p-6">
+    <div className="space-y-6 rounded-2xl bg-surface p-6">
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-2xl font-bold text-white">{attendant.name}</h2>
@@ -50,7 +50,7 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
       </div>
 
       {attendant.attendantExpenses > 0 && (
-        <div className="flex justify-between rounded-xl bg-[#0E1116] p-4">
+        <div className="flex justify-between rounded-xl bg-bg p-4">
           <span className="text-gray-300">Paid out for approved expenses</span>
           <span className="font-bold text-orange-400">{formatMoney(attendant.attendantExpenses)}</span>
         </div>
@@ -69,7 +69,7 @@ export default function AttendantCard({ attendant, values, onChange, disabled }:
               disabled={disabled || key === "credit"}
               title={key === "credit" ? "Comes from the credit sales recorded for this shift" : undefined}
               onChange={(e) => onChange(key, e.target.value)}
-              className="mt-2 w-full rounded-lg bg-[#0E1116] p-2 text-center text-white disabled:cursor-not-allowed disabled:text-gray-400"
+              className="mt-2 w-full rounded-lg bg-bg p-2 text-center text-white disabled:cursor-not-allowed disabled:text-gray-400"
             />
           </label>
         ))}

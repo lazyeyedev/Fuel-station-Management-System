@@ -15,7 +15,7 @@ export default function DailyTotals({ totals }: Props) {
   const totalLitres = totals.reduce((sum, t) => sum + t.litres, 0);
   const totalSales = totals.reduce((sum, t) => sum + t.amount, 0);
 
-  const card = "rounded-xl border border-white/10 bg-[#171C22] p-5";
+  const card = "rounded-xl border border-white/10 bg-surface p-5";
 
   return (
     <div className="grid grid-cols-2 gap-5 lg:grid-cols-3 xl:grid-cols-6">

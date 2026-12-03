@@ -74,7 +74,7 @@ export default function AppLayout() {
             <button
               type="button"
               onClick={() => void loadConfig()}
-              className="rounded-xl bg-primary px-6 py-2.5 font-semibold text-bg"
+              className="rounded-xl bg-primary px-6 py-2.5 font-semibold text-ink"
             >
               Try again
             </button>

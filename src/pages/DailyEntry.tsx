@@ -23,7 +23,7 @@ import {
   type ReadingInput,
 } from "../components/daily-entry/types";
 
-const panel = "rounded-2xl border border-white/10 bg-[#171C22] p-6";
+const panel = "rounded-2xl border border-white/10 bg-surface p-6";
 
 function inputsFor(data: ShiftReadings): Record<number, ReadingInput> {
   return Object.fromEntries(data.nozzles.map((n) => [n.nozzleId, inputFromNozzle(n)]));
@@ -228,7 +228,7 @@ export default function DailyEntry() {
           <select
             value={selectedId ?? ""}
             onChange={(e) => setSearchParams({ shift: e.target.value })}
-            className="rounded-xl border border-gray-700 bg-[#171C22] px-4 py-2 text-white"
+            className="rounded-xl border border-gray-700 bg-surface px-4 py-2 text-white"
           >
             {shifts.map((s) => (
               <option key={s.id} value={s.id}>
@@ -245,13 +245,13 @@ export default function DailyEntry() {
       ) : (
         <>
           {!isOpen && (
-            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+            <p className="rounded-xl border border-gray-700 bg-surface p-4 text-sm text-gray-300">
               This shift is closed. Its readings are shown for reference and can no longer be changed.
             </p>
           )}
 
           {isOpen && !canEnter && (
-            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+            <p className="rounded-xl border border-gray-700 bg-surface p-4 text-sm text-gray-300">
               You can view these readings. A supervisor or manager enters them.
             </p>
           )}
@@ -276,7 +276,7 @@ export default function DailyEntry() {
           <DailyTotals totals={totals} />
 
           {canEdit && (
-            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-bg/95 py-4 backdrop-blur">
               {saveError && (
                 <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>
               )}
@@ -293,7 +293,7 @@ export default function DailyEntry() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save readings"}
               </button>

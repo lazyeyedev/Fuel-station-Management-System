@@ -10,7 +10,7 @@ import { localDateTimeString } from "../utils/dates";
 import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
 
 const STOCK_ROLES = ["ADMIN", "MANAGER", "SUPERVISOR"];
-const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
+const field = "w-full rounded-xl bg-bg p-3 text-white disabled:opacity-50";
 
 interface ItemRow {
   key: number;
@@ -158,7 +158,7 @@ export default function Receipts() {
       </div>
 
       {canEdit ? (
-        <div className="space-y-6 rounded-2xl bg-[#171C22] p-6">
+        <div className="space-y-6 rounded-2xl bg-surface p-6">
           <div className="grid gap-6 md:grid-cols-3">
             <label className="text-gray-400">
               <span className="mb-2 block">Supplier</span>
@@ -277,14 +277,14 @@ export default function Receipts() {
               type="button"
               onClick={save}
               disabled={busy}
-              className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+              className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
             >
               Save delivery
             </button>
           </div>
         </div>
       ) : (
-        <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+        <p className="rounded-xl border border-gray-700 bg-surface p-4 text-sm text-gray-300">
           {shift?.status !== "OPEN"
             ? "This shift is closed. Its deliveries can no longer be changed."
             : "You can view deliveries. A supervisor or manager records them."}
@@ -300,7 +300,7 @@ export default function Receipts() {
           <p className="text-gray-400">No deliveries recorded for this shift.</p>
         ) : (
           deliveries.map((d) => (
-            <div key={d.id} className="rounded-2xl bg-[#171C22] p-6">
+            <div key={d.id} className="rounded-2xl bg-surface p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-lg font-semibold text-white">

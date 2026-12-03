@@ -167,7 +167,7 @@ export default function PaymentSummary() {
       ) : (
         <>
           {rec.shift.status !== "OPEN" && (
-            <p className="rounded-xl border border-gray-700 bg-[#171C22] p-4 text-sm text-gray-300">
+            <p className="rounded-xl border border-gray-700 bg-surface p-4 text-sm text-gray-300">
               This shift is closed. The figures below are final.
             </p>
           )}
@@ -216,7 +216,7 @@ export default function PaymentSummary() {
           />
 
           {canEdit && (
-            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-[#0E1116]/95 py-4 backdrop-blur">
+            <div className="sticky bottom-0 flex items-center justify-end gap-4 border-t border-gray-800 bg-bg/95 py-4 backdrop-blur">
               {saveError && <p role="alert" className="mr-auto text-sm text-red-300">{saveError}</p>}
               {saved && !saveError && (
                 <p role="status" className="mr-auto text-sm text-green-400">
@@ -230,7 +230,7 @@ export default function PaymentSummary() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                className="rounded-xl bg-green-600 px-8 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Payment Summary"}
               </button>

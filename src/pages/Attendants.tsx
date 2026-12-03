@@ -79,7 +79,7 @@ export default function Attendants() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           disabled={saving}
-          className="rounded-xl bg-[#171C22] p-3 text-white disabled:opacity-50"
+          className="rounded-xl bg-surface p-3 text-white disabled:opacity-50"
         />
 
         <input
@@ -87,13 +87,13 @@ export default function Attendants() {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           disabled={saving}
-          className="rounded-xl bg-[#171C22] p-3 text-white disabled:opacity-50"
+          className="rounded-xl bg-surface p-3 text-white disabled:opacity-50"
         />
 
         <button
           onClick={handleAddAttendant}
           disabled={saving}
-          className="rounded-xl bg-green-600 font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-xl bg-green-600 font-semibold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? "Saving..." : "Add Attendant"}
         </button>
@@ -177,7 +177,7 @@ export default function Attendants() {
                     <button
                       onClick={() => handleRemoveAttendant(person.id)}
                       disabled={saving}
-                      className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg bg-red-600 px-4 py-2 text-sm text-on-accent hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Remove
                     </button>

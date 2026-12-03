@@ -55,7 +55,7 @@ export default function ShiftPicker({ shifts, selectedId, onSelect }: PickerProp
       <select
         value={selectedId ?? ""}
         onChange={(e) => onSelect(Number(e.target.value))}
-        className="rounded-xl border border-gray-700 bg-[#171C22] px-4 py-2 text-white"
+        className="rounded-xl border border-gray-700 bg-surface px-4 py-2 text-white"
       >
         {shifts.map((s) => (
           <option key={s.id} value={s.id}>
@@ -71,7 +71,7 @@ export function NoShifts({ title }: { title: string }) {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-white">{title}</h1>
-      <div className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
+      <div className="rounded-2xl border border-white/10 bg-surface p-6">
         <p className="text-gray-300">There are no shifts yet.</p>
         <p className="mt-1 text-gray-400">
           Start one in{" "}

@@ -14,8 +14,8 @@ export default function AttendantCard({
       onClick={onClick}
       className={`w-full rounded-xl border p-4 text-left transition ${
         selected
-          ? "border-green-500 bg-green-600 text-white"
-          : "border-gray-700 bg-[#171C22] text-gray-300 hover:border-green-500"
+          ? "border-green-500 bg-green-600 text-on-accent"
+          : "border-gray-700 bg-surface text-gray-300 hover:border-green-500"
       }`}
     >
       <h3 className="font-semibold">{name}</h3>

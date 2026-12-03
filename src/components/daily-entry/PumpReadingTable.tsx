@@ -26,7 +26,7 @@ export default function PumpReadingTable({
   const inputClass = (enabled: boolean) =>
     `w-28 rounded-lg p-2 ${
       enabled
-        ? "bg-[#0E1116] text-white"
+        ? "bg-bg text-white"
         : "cursor-not-allowed bg-gray-800 text-gray-400"
     }`;
 
@@ -35,7 +35,7 @@ export default function PumpReadingTable({
 
       {pumps.map((pump) => (
 
-        <div key={pump.pumpId} className="rounded-2xl border border-white/10 bg-[#171C22] p-6">
+        <div key={pump.pumpId} className="rounded-2xl border border-white/10 bg-surface p-6">
 
           <h2 className="mb-5 text-2xl font-bold text-green-400">{pump.pumpName}</h2>
 

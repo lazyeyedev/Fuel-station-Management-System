@@ -65,7 +65,7 @@ export default function ChangePasswordForm({ onDone }: { onDone?: () => void }) 
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-bg hover:opacity-90 disabled:opacity-50"
+        className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-ink hover:opacity-90 disabled:opacity-50"
       >
         {busy ? "Saving..." : "Change password"}
       </button>

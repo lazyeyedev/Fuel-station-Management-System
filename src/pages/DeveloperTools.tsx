@@ -29,7 +29,7 @@ export default function DeveloperTools() {
   return (
     <div className="space-y-6">
 
-      <div className="rounded-2xl bg-[#171C22] p-8">
+      <div className="rounded-2xl bg-surface p-8">
 
         <h1 className="text-3xl font-bold text-white">
           Developer Tools
@@ -43,14 +43,14 @@ export default function DeveloperTools() {
 
           <button
             onClick={loadDemo}
-            className="rounded-xl bg-green-600 px-8 py-4 font-bold text-white hover:bg-green-500"
+            className="rounded-xl bg-green-600 px-8 py-4 font-bold text-on-accent hover:bg-green-500"
           >
             Load Demo Data
           </button>
 
           <button
             onClick={resetEverything}
-            className="rounded-xl bg-red-600 px-8 py-4 font-bold text-white hover:bg-red-500"
+            className="rounded-xl bg-red-600 px-8 py-4 font-bold text-on-accent hover:bg-red-500"
           >
             Clear Local Data
           </button>

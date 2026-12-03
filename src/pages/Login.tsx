@@ -7,7 +7,7 @@ const inputClass =
   "w-full rounded-xl border border-border bg-bg px-4 py-3 text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none disabled:opacity-50";
 
 const buttonClass =
-  "w-full rounded-xl bg-primary px-4 py-3 font-semibold text-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-xl bg-primary px-4 py-3 font-semibold text-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 
 interface FieldProps {
   label: string;

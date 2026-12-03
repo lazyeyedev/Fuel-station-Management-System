@@ -15,8 +15,8 @@ import { currencySymbol, formatMoney } from "../utils/stationConfig";
 import { localDateString } from "../utils/dates";
 import ShiftPicker, { NoShifts, useShiftSelection, withShift } from "../components/shift/ShiftPicker";
 
-const panel = "rounded-2xl bg-[#171C22] p-6";
-const field = "w-full rounded-xl bg-[#0E1116] p-3 text-white disabled:opacity-50";
+const panel = "rounded-2xl bg-surface p-6";
+const field = "w-full rounded-xl bg-bg p-3 text-white disabled:opacity-50";
 
 function tone(value: number) {
   if (Math.abs(value) < 0.005) return "text-green-400";
@@ -296,7 +296,7 @@ export default function ShiftClosing() {
               type="button"
               onClick={handleClose}
               disabled={!readyToClose || busy}
-              className="rounded-xl bg-green-600 px-8 py-4 font-bold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:bg-gray-600"
+              className="rounded-xl bg-green-600 px-8 py-4 font-bold text-on-accent hover:bg-green-500 disabled:cursor-not-allowed disabled:bg-gray-600"
             >
               {busy ? "Closing..." : "Close Shift"}
             </button>
@@ -392,7 +392,7 @@ export default function ShiftClosing() {
                 type="button"
                 onClick={handleDeposit}
                 disabled={busy}
-                className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-on-accent hover:bg-green-500 disabled:opacity-50"
               >
                 Record deposit
               </button>
